@@ -1,6 +1,11 @@
-# Publishing to the VS Code Marketplace
+# Publishing the extension
 
-This guide covers releasing **Markdown Read Aloud: Listen & Follow** to the Visual Studio Code Marketplace.
+This guide covers releasing **Markdown Read Aloud: Listen & Follow** to two registries:
+
+- the **Visual Studio Code Marketplace**, for VS Code users (sections 2–4);
+- **Open VSX**, for Cursor, Windsurf, VSCodium, Gitpod and other VS Code-based editors (section 5). These editors don't search the Visual Studio Marketplace, so an extension that's only published there is invisible to their users.
+
+Publish every release to both.
 
 > **Personal access tokens no longer work.** Azure DevOps retired global Personal Access Tokens on **1 December 2026**. They were the "All accessible organizations" tokens that `vsce login` used, so you can no longer create one. Publish with one of the two methods below instead.
 
@@ -10,9 +15,10 @@ This guide covers releasing **Markdown Read Aloud: Listen & Follow** to the Visu
 | Extension ID | `VimukthiJayasinghe.md-read-aloud` |
 | Marketplace page | https://marketplace.visualstudio.com/items?itemName=VimukthiJayasinghe.md-read-aloud |
 | Publisher management | https://marketplace.visualstudio.com/manage/publishers/VimukthiJayasinghe |
+| Open VSX page | https://open-vsx.org/extension/VimukthiJayasinghe/md-read-aloud |
 | Source repository | https://github.com/v4irajvimu/md-read-aloud |
 
-## Which method should I use?
+## Which Marketplace method should I use?
 
 | | Option A: browser upload | Option B: command line (Microsoft Entra ID) |
 | --- | --- | --- |
@@ -130,7 +136,7 @@ The version in the new file must be higher than the published one, or the upload
    # same as: npx vsce verify-pat VimukthiJayasinghe --azure-credential
    ```
 
-   A success message means you're ready. If it fails, see [Troubleshooting](#6-troubleshooting).
+   A success message means you're ready. If it fails, see [Troubleshooting](#7-troubleshooting).
 
 ### Publishing
 
@@ -179,7 +185,73 @@ The Marketplace has no rollback. Fix the problem and publish a new **patch** ver
 
 ---
 
-## 5. Automating releases (optional)
+## 5. Publishing to Open VSX (Cursor, Windsurf, VSCodium)
+
+[Open VSX](https://open-vsx.org) is an open extension registry run by the Eclipse Foundation. Cursor's Extensions panel searches it, and so do Windsurf, VSCodium, Gitpod and Eclipse Theia. Publish the **same `.vsix`** you built in [Before every release](#1-before-every-release).
+
+Open VSX still uses access tokens; the Azure DevOps change doesn't affect it.
+
+### One-time setup
+
+1. **Sign in** at https://open-vsx.org with your GitHub account (top-right avatar → **Log in**).
+2. **Link an Eclipse account.** Open your [Open VSX settings](https://open-vsx.org/user-settings/profile) and click **Log in with Eclipse**. If you don't have an Eclipse account, create one at https://accounts.eclipse.org/user/register and enter your GitHub username in its profile.
+3. **Sign the Publisher Agreement.** Back in your Open VSX settings, click **Show Publisher Agreement** and accept it. You can't publish until it's signed.
+4. **Create an access token.** Go to [Settings → Access Tokens](https://open-vsx.org/user-settings/tokens), click **Generate New Token**, give it a description such as `md-read-aloud publishing` and copy it. It's shown only once.
+
+   Store it in your password manager. **Never commit it or paste it into a file in this repository.**
+5. **Make the token available to `ovsx`** in the current terminal. `ovsx` reads it from the `OVSX_PAT` environment variable, so you don't need `-p` on every command, and reading it with `read -s` keeps it out of your shell history:
+
+   ```bash
+   read -s OVSX_PAT && export OVSX_PAT     # paste the token, then press Enter
+   ```
+
+   On Windows PowerShell: `$env:OVSX_PAT = Read-Host -MaskInput`
+
+6. **Create the namespace.** It must match `"publisher"` in `package.json` exactly:
+
+   ```bash
+   npm run release:openvsx:namespace
+   # same as: npx ovsx create-namespace VimukthiJayasinghe
+   ```
+
+   You only do this once. If it says the namespace already exists, you created it earlier; carry on.
+
+### Publishing
+
+Publish the `.vsix` you've already built and tested:
+
+```bash
+npm run release:openvsx -- md-read-aloud-<version>.vsix
+# same as: npx ovsx publish md-read-aloud-<version>.vsix
+```
+
+The `--` passes the file name through to `ovsx`. If you leave the file name out, `ovsx` builds a fresh package from the source and publishes that, the same way `npm run release:publish` does for the Marketplace.
+
+The extension appears at https://open-vsx.org/extension/VimukthiJayasinghe/md-read-aloud, usually within a few minutes, and Cursor users can then find it by searching for "Markdown Read Aloud".
+
+Always publish the **same `.vsix` file** to both registries, so the two listings match. As with the Marketplace, the version must be higher than the one already on Open VSX.
+
+### Removing the "unverified" warning (optional)
+
+A new namespace shows a warning that the publisher is unverified. To remove it, claim ownership of the namespace:
+
+1. Open a new issue at https://github.com/EclipseFdn/open-vsx.org/issues using the **Claim namespace ownership** template.
+2. Give the namespace (`VimukthiJayasinghe`) and link the public GitHub repository, so the maintainers can see you own the project.
+
+The Open VSX team reviews it by hand; there's no minimum waiting period.
+
+### After publishing to Open VSX
+
+1. Open the [Open VSX page](https://open-vsx.org/extension/VimukthiJayasinghe/md-read-aloud) and check the version, icon, README and images.
+2. In Cursor, open the Extensions view, search for "Markdown Read Aloud", install it and do a quick test. It can take a little while for Cursor to pick up a new version.
+
+### Until it's on Open VSX
+
+Users of Cursor and other editors can install the `.vsix` file directly: drag it onto the Extensions view, or run **Extensions: Install from VSIX…** from the Command Palette. Attaching the `.vsix` to the GitHub release (see [After publishing](#4-after-publishing)) gives them somewhere to download it.
+
+---
+
+## 6. Automating releases (optional)
 
 Releases aren't automated yet. If you want GitHub Actions to publish on every tagged release, the token-free approach is:
 
@@ -191,7 +263,7 @@ One gotcha: the Marketplace knows the identity by a different ID than its Entra 
 
 ---
 
-## 6. Troubleshooting
+## 7. Troubleshooting
 
 | Problem | Fix |
 | --- | --- |
@@ -203,12 +275,18 @@ One gotcha: the Marketplace knows the identity by a different ID than its Entra 
 | **Images are broken** on the Marketplace page | Push to GitHub, and check that the repository is public. The README's images are loaded from `github.com/v4irajvimu/md-read-aloud`. |
 | `vsce package` complains about **SVG images in the README** | The Marketplace doesn't allow SVG images in the README. Use PNG or GIF. |
 | Upload stuck on **Verifying** for a long time | Wait up to about 30 minutes. If it then fails, the management page shows the reason. |
+| `ovsx publish` says you **must sign the Publisher Agreement** | Link your Eclipse account and accept the agreement in your [Open VSX settings](https://open-vsx.org/user-settings/profile). |
+| `ovsx` says **Unknown publisher** or **namespace not found** | Run `npm run release:openvsx:namespace` first. |
+| `ovsx` fails with **401 / invalid access token** | Check that `OVSX_PAT` is set in this terminal (`echo ${OVSX_PAT:+set}` prints `set`). If it is, the token was deleted or mistyped: generate a new one. |
+| Extension **doesn't show up in Cursor** | Check that it's on the [Open VSX page](https://open-vsx.org/extension/VimukthiJayasinghe/md-read-aloud). Cursor doesn't use the Visual Studio Marketplace. If it's there, wait a little and search again. |
 
 ---
 
 ## Sources
 
 - [Publishing Extensions (VS Code documentation)](https://code.visualstudio.com/api/working-with-extensions/publishing-extension)
+- [Publishing Extensions (Open VSX wiki)](https://github.com/eclipse/openvsx/wiki/Publishing-Extensions)
+- [Namespace access (Open VSX wiki)](https://github.com/eclipse/openvsx/wiki/Namespace-Access)
 - [Install the Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli)
 - [vscode-neovim: "PATs in Azure DevOps are retired"](https://github.com/vscode-neovim/vscode-neovim/issues/2677)
 - [minspec: PAT publishing stops working on 2026-12-01](https://github.com/AIClarityAU/minspec/issues/2590)

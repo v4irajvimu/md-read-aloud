@@ -270,12 +270,15 @@
     "test": "npm run compile && node --test \"out/test/**/*.test.js\"",
     "package": "vsce package",
     "release:verify": "vsce verify-pat VimukthiJayasinghe --azure-credential",
-    "release:publish": "vsce publish --azure-credential"
+    "release:publish": "vsce publish --azure-credential",
+    "release:openvsx:namespace": "ovsx create-namespace VimukthiJayasinghe",
+    "release:openvsx": "ovsx publish"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/vscode": "^1.90.0",
     "@vscode/vsce": "^4.1.1",
+    "ovsx": "^1.4.0",
     "typescript": "^5.4.0"
   },
   "overrides": {

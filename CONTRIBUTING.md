@@ -25,6 +25,8 @@ Press **F5** in VS Code to start an Extension Development Host. It opens the `sa
 | `npm run package` | Build a `.vsix` with `vsce` |
 | `npm run release:verify` | Check that your Microsoft Entra ID sign-in can publish |
 | `npm run release:publish` | Publish to the Marketplace with Microsoft Entra ID |
+| `npm run release:openvsx:namespace` | One-time: create the `VimukthiJayasinghe` namespace on Open VSX |
+| `npm run release:openvsx -- md-read-aloud-<version>.vsix` | Publish a built `.vsix` to Open VSX (for Cursor and other editors). Needs `OVSX_PAT` set |
 
 ## Project layout
 
@@ -47,4 +49,4 @@ Press **F5** in VS Code to start an Extension Development Host. It opens the `sa
 
 ## Releasing
 
-See [docs/PUBLISHING.md](docs/PUBLISHING.md) for the release checklist and the two ways to publish: uploading in the browser, or the command line with Microsoft Entra ID. Personal access tokens no longer work.
+See [docs/PUBLISHING.md](docs/PUBLISHING.md) for the release checklist, the two ways to publish to the VS Code Marketplace (uploading in the browser, or the command line with Microsoft Entra ID; personal access tokens no longer work), and publishing to Open VSX so the extension shows up in Cursor and other VS Code-based editors.
