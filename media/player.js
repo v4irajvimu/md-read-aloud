@@ -28,6 +28,7 @@
   const playBtn = $('play');
   const progress = $('progress');
   const now = $('now');
+  const trackFill = $('track-fill');
   const notice = $('notice');
   const rateSel = /** @type {HTMLSelectElement} */ ($('rate'));
   const voiceSel = /** @type {HTMLSelectElement} */ ($('voice'));
@@ -78,6 +79,8 @@
       now.textContent = state === 'stopped' ? title : texts[index] || '';
       now.title = now.textContent;
     }
+    const done = texts.length === 0 || state === 'stopped' ? 0 : (index + 1) / texts.length;
+    trackFill.style.width = `${(done * 100).toFixed(2)}%`;
     for (const id of ['play', 'next', 'prev']) {
       /** @type {HTMLButtonElement} */ ($(id)).disabled = texts.length === 0;
     }

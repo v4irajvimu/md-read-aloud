@@ -5,9 +5,15 @@
 (function () {
   const content = /** @type {HTMLElement} */ (document.getElementById('content'));
   const floating = /** @type {HTMLElement} */ (document.getElementById('floating'));
-  const HIGHLIGHT = 'readaloud';
-  // @ts-ignore CSS Custom Highlight API (Chromium 105+)
-  const canHighlight = typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight !== 'undefined';
+  // Boxes around the current sentence live in an overlay in page coordinates,
+  // so they scroll with the content and only need re-laying out on resize.
+  const overlay = document.createElement('div');
+  overlay.id = 'ra-overlay';
+  overlay.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(overlay);
+  /** What is highlighted now: the sentence's Range, or its block element as a fallback. */
+  /** @type {Range | HTMLElement | null} */
+  let target = null;
 
   /** @type {string[]} */
   let texts = [];
@@ -59,14 +65,92 @@
   // ------------------------------------------------------------- highlight
 
   function clearHighlight() {
-    if (canHighlight) {
-      // @ts-ignore
-      CSS.highlights.delete(HIGHLIGHT);
-    }
-    for (const el of content.querySelectorAll('.ra-current')) {
-      el.classList.remove('ra-current');
-    }
+    target = null;
+    drawBoxes();
   }
+
+  /** One rect per visual line: inline pieces (bold, links, code) on a line are merged. */
+  function lineRects(/** @type {DOMRect[]} */ rects) {
+    const sorted = rects.filter((r) => r.width > 0.5 && r.height > 0.5).sort((a, b) => a.top - b.top || a.left - b.left);
+    /** @type {{left: number, top: number, right: number, bottom: number}[]} */
+    const lines = [];
+    for (const r of sorted) {
+      const line = lines[lines.length - 1];
+      const mid = (r.top + r.bottom) / 2;
+      if (line && mid > line.top && mid < line.bottom) {
+        line.left = Math.min(line.left, r.left);
+        line.right = Math.max(line.right, r.right);
+        line.top = Math.min(line.top, r.top);
+        line.bottom = Math.max(line.bottom, r.bottom);
+      } else {
+        lines.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+      }
+    }
+    return lines;
+  }
+
+  /** Draws (or moves) the boxes over `target`. Existing boxes are reused so they glide. */
+  function drawBoxes() {
+    const rects = !target
+      ? []
+      : target instanceof Range
+        ? lineRects([...target.getClientRects()])
+        : lineRects([target.getBoundingClientRect()]);
+    const padX = 4;
+    const padY = 2;
+    while (overlay.children.length > rects.length) {
+      overlay.lastElementChild?.remove();
+    }
+    rects.forEach((r, i) => {
+      let box = /** @type {HTMLElement | undefined} */ (overlay.children[i]);
+      if (!box) {
+        box = document.createElement('div');
+        box.className = 'ra-box';
+        overlay.appendChild(box);
+      }
+      box.style.left = `${r.left + window.scrollX - padX}px`;
+      box.style.top = `${r.top + window.scrollY - padY}px`;
+      box.style.width = `${r.right - r.left + padX * 2}px`;
+      box.style.height = `${r.bottom - r.top + padY * 2}px`;
+    });
+  }
+
+  new ResizeObserver(() => drawBoxes()).observe(content);
+
+  /**
+   * Picks the highlight colour: the first theme accent that is actually visible.
+   * Some themes define focusBorder (etc.) as fully transparent, which a CSS
+   * var() fallback cannot catch.
+   */
+  function pickAccent() {
+    const probe = document.createElement('span');
+    probe.style.display = 'none';
+    document.body.appendChild(probe);
+    let chosen = '#3794ff';
+    for (const name of [
+      '--vscode-focusBorder',
+      '--vscode-textLink-foreground',
+      '--vscode-editor-findMatchBorder',
+      '--vscode-button-background',
+      '--vscode-progressBar-background',
+    ]) {
+      probe.style.color = '';
+      probe.style.color = `var(${name})`;
+      const m = /rgba?\(([^)]+)\)/.exec(getComputedStyle(probe).color);
+      const parts = m ? m[1].split(/[ ,/]+/).filter(Boolean).map(Number) : [];
+      const alpha = parts.length > 3 ? parts[3] : 1;
+      if (m && alpha >= 0.5 && getComputedStyle(document.documentElement).getPropertyValue(name).trim()) {
+        chosen = `var(${name})`;
+        break;
+      }
+    }
+    probe.remove();
+    document.documentElement.style.setProperty('--ra-highlight', chosen);
+  }
+  pickAccent();
+  // VS Code swaps the theme variables on <html style> and the theme class on <body>.
+  new MutationObserver(pickAccent).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+  new MutationObserver(pickAccent).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
   /** The deepest rendered block whose source line is at or before `line`. */
   function findBlock(/** @type {number} */ line) {
@@ -139,23 +223,17 @@
   }
 
   function applyHighlight(/** @type {boolean} */ scroll) {
-    clearHighlight();
-    if (state === 'stopped' || index < 0 || index >= lines.length) {
-      return;
-    }
-    const block = findBlock(lines[index]);
+    // Don't clear first: drawBoxes() reuses the existing boxes so they glide to the new sentence.
+    const block = state === 'stopped' || index < 0 || index >= lines.length ? null : findBlock(lines[index]);
     if (!block) {
+      clearHighlight();
       return;
     }
-    const range = canHighlight ? findTextRange(block, texts[index] || '') : null;
-    if (range) {
-      // @ts-ignore
-      CSS.highlights.set(HIGHLIGHT, new Highlight(range));
-    } else {
-      block.classList.add('ra-current');
-    }
+    const range = findTextRange(block, texts[index] || '');
+    target = range || block;
+    drawBoxes();
     if (scroll) {
-      const rect = (range || block).getBoundingClientRect();
+      const rect = target.getBoundingClientRect();
       const top = floating.getBoundingClientRect().bottom + 8;
       if (rect.top < top || rect.bottom > window.innerHeight - 24) {
         window.scrollBy({ top: rect.top - window.innerHeight / 3, behavior: 'smooth' });
