@@ -30,6 +30,12 @@ Everything runs on your computer, using your operating system's built-in voices.
 
 **From the Marketplace:** open the Extensions view (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> on macOS, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> on Windows/Linux), search for **Markdown Read Aloud**, and click **Install**.
 
+You can also open Quick Open (<kbd>Cmd</kbd>+<kbd>P</kbd> or <kbd>Ctrl</kbd>+<kbd>P</kbd>) and run:
+
+```text
+ext install VimukthiJayasinghe.md-read-aloud
+```
+
 **From a `.vsix` file:** in the Extensions view, open the **…** menu, choose **Install from VSIX…**, and pick the file. Alternatively, run:
 
 ```bash
