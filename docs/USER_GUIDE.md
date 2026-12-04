@@ -1,4 +1,4 @@
-# Markdown Read Aloud: User Guide
+# Markdown Read Aloud: Listen & Follow, User Guide
 
 Markdown Read Aloud reads your Markdown files out loud inside Visual Studio Code. It highlights each sentence as it's spoken, so you can listen while you proofread, review documentation, or rest your eyes.
 
@@ -28,7 +28,7 @@ Everything runs on your computer, using your operating system's built-in voices.
 
 ## 1. Installation
 
-**From the Marketplace:** open the Extensions view (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> on macOS, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> on Windows/Linux), search for **Markdown Read Aloud**, and click **Install**.
+**From the Marketplace:** open the Extensions view (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> on macOS, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> on Windows/Linux), search for **Markdown Read Aloud: Listen & Follow** (or *VimukthiJayasinghe*), and click **Install**.
 
 You can also open Quick Open (<kbd>Cmd</kbd>+<kbd>P</kbd> or <kbd>Ctrl</kbd>+<kbd>P</kbd>) and run:
 

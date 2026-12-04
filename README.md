@@ -2,7 +2,7 @@
   <img src="images/icon.png" width="128" height="128" alt="Markdown Read Aloud icon">
 </p>
 
-<h1 align="center">Markdown Read Aloud</h1>
+<h1 align="center">Markdown Read Aloud: Listen &amp; Follow</h1>
 
 <p align="center">
   <strong>Listen to your Markdown files in VS Code.</strong><br>

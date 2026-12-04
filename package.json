@@ -1,6 +1,6 @@
 {
   "name": "md-read-aloud",
-  "displayName": "Markdown Read Aloud",
+  "displayName": "Markdown Read Aloud: Listen & Follow",
   "description": "Listen to your Markdown files. Text-to-speech with a floating player, sentence-by-sentence highlighting and a live preview. Fully offline.",
   "version": "0.1.0",
   "publisher": "VimukthiJayasinghe",
