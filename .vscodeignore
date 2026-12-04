@@ -6,3 +6,7 @@ out/test/**
 **/tsconfig.json
 node_modules/**
 .gitignore
+images/icon.svg
+images/screenshot.png
+SECURITY.md
+CONTRIBUTING.md

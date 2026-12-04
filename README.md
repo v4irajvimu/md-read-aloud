@@ -1,60 +1,94 @@
-# Markdown Read Aloud
+<p align="center">
+  <img src="images/icon.png" width="128" height="128" alt="Markdown Read Aloud icon">
+</p>
 
-Listen to your markdown files. A small player shows up in the bottom panel when you open a `.md` file. It reads the document sentence by sentence and highlights each sentence in the editor as it is read.
+<h1 align="center">Markdown Read Aloud</h1>
 
-Speech comes from the speech engine built into VS Code (the Web Speech API in Chromium), which uses your operating system's voices. Nothing is sent to a cloud service.
+<p align="center">
+  <strong>Listen to your Markdown files in VS Code.</strong><br>
+  Text-to-speech with a floating player, sentence-by-sentence highlighting and a live preview.<br>
+  Runs entirely on your machine: no account, no cloud, no telemetry.
+</p>
+
+<p align="center">
+  <img src="images/screenshot.png" alt="A Markdown file and its Read Aloud preview side by side. The sentence being read is highlighted in both, and the floating player sits in the preview's top-right corner." width="900">
+</p>
 
 ## Features
 
-- **Player panel**: previous sentence, play/pause, next sentence, a speed setting (0.5×–2×) and a voice picker.
-- **🎧 Read Aloud button**: click the headphones in the editor title bar. The editor switches to a rendered preview, a compact player appears in its top-right corner, and reading starts from your cursor. The sentence being read is highlighted in the preview. Double-click a paragraph to read from there, and use **Open Source** (in the preview's title bar) to go back to editing while it keeps reading.
-- **Preview beside the editor**: `Cmd+Alt+V` / `Ctrl+Alt+V` opens the same preview next to the editor instead. The sentence is then highlighted in both.
-- **Starts at your cursor**: playback begins at the sentence under the cursor.
-- **Follow along**: the current sentence is highlighted, and the editor scrolls to keep it visible.
-- **Understands markdown**: markdown syntax isn't read out. Link text, image alt text, list items and table rows are read; front matter and HTML comments are skipped. Code blocks are announced ("JavaScript code, 12 lines", "Mermaid diagram"), while short commands like `npm install` are read out. See `mdReadAloud.readCodeBlocks`.
-- **Keeps reading while you edit**: changing the document doesn't stop playback.
+- **One-click listening.** Click the 🎧 **Read Aloud** button in the editor title bar. The file switches to a clean preview and reading starts from your cursor.
+- **Follow along.** The sentence being read is boxed in the preview and highlighted in the editor, and the view scrolls to keep it on screen.
+- **Floating player.** A compact player in the preview's top-right corner has previous / play-pause / next sentence, a progress indicator, speed (0.5×–2×) and voice selection.
+- **Starts where you are.** Reading begins at the sentence under your cursor. In the preview, double-click any paragraph to read from there.
+- **Understands Markdown.** You hear the content, not the syntax. Headings, lists, block quotes, tables, link text and image alt text are read. Front matter, HTML comments and raw `<script>`/`<style>` are skipped.
+- **Smart code blocks.** Short shell commands such as `npm install` are read aloud. Longer code is announced instead, e.g. *"TypeScript code, 12 lines"* or *"Mermaid diagram"*.
+- **Keeps up with edits.** Edit the file while it's being read and playback continues on the updated text.
+- **Private and offline.** Speech comes from your operating system's voices through VS Code's built-in speech engine. Nothing leaves your machine.
 
-## Commands & shortcuts
+## Getting started
+
+1. Open any Markdown file (`.md`, `.markdown`, `.mdx`, `.mdc`, …).
+2. Click 🎧 in the editor title bar. To listen without leaving the editor, press <kbd>Cmd</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> on Windows/Linux) instead.
+3. Use the floating player, or the shortcuts below, to pause and skip.
+4. Click **Open Source** in the preview's title bar to go back to editing. Reading continues.
+
+Prefer the source and preview side by side? Press <kbd>Cmd</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd>) instead.
+
+## Commands and keyboard shortcuts
 
 | Command | macOS | Windows / Linux |
 | --- | --- | --- |
-| Read Aloud: Play / Pause | `Cmd+Alt+R` | `Ctrl+Alt+R` |
-| Read Aloud: Next Sentence | `Cmd+Alt+]` | `Ctrl+Alt+]` |
-| Read Aloud: Previous Sentence | `Cmd+Alt+[` | `Ctrl+Alt+[` |
-| Read Aloud: Stop | `Cmd+Alt+.` | `Ctrl+Alt+.` |
-| Read Aloud (🎧: preview in place and start reading) | editor title bar | editor title bar |
-| Read Aloud: Open Preview with Player (beside) | `Cmd+Alt+V` | `Ctrl+Alt+V` |
-| Read Aloud: Read From Cursor | editor context menu | editor context menu |
+| **Read Aloud**: open the preview in place and start reading | 🎧 in the editor title bar | 🎧 in the editor title bar |
+| **Read Aloud: Play / Pause** | <kbd>Cmd</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> |
+| **Read Aloud: Next Sentence** | <kbd>Cmd</kbd>+<kbd>Alt</kbd>+<kbd>]</kbd> | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>]</kbd> |
+| **Read Aloud: Previous Sentence** | <kbd>Cmd</kbd>+<kbd>Alt</kbd>+<kbd>[</kbd> | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>[</kbd> |
+| **Read Aloud: Stop** | <kbd>Cmd</kbd>+<kbd>Alt</kbd>+<kbd>.</kbd> | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>.</kbd> |
+| **Read Aloud: Open Preview with Player** (beside the editor) | <kbd>Cmd</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd> | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd> |
+| **Read Aloud: Read From Cursor** | Editor context menu | Editor context menu |
+| **Read Aloud: Open Source** | Preview title bar | Preview title bar |
 
-There is also a **Read Aloud** item in the status bar.
+The **Read Aloud** item in the status bar shows progress and also toggles play/pause. A **Read Aloud** view in the bottom panel mirrors the player.
 
 ## Settings
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `mdReadAloud.autoReveal` | `true` | Open the player panel when a markdown file is opened. |
-| `mdReadAloud.autoOpenPreview` | `false` | Open the preview (with its floating player) instead when a markdown file is opened. |
-| `mdReadAloud.rate` | `1` | Speech rate (0.5–2). |
-| `mdReadAloud.voice` | `""` | Voice name. Empty means the system default. |
-| `mdReadAloud.readCodeBlocks` | `smart` | `smart` reads 1–2 line shell commands and announces other code; `announce` always announces; `skip` leaves code out; `read` reads every line. |
-| `mdReadAloud.followAlong` | `true` | Scroll the editor to the sentence being read. |
+| `mdReadAloud.readCodeBlocks` | `smart` | `smart` reads 1–2 line shell commands and announces other code. `announce` always announces, `skip` leaves code out, and `read` reads every line. |
+| `mdReadAloud.rate` | `1` | Speech rate, from `0.5` to `2`. Also adjustable from the player. |
+| `mdReadAloud.voice` | `""` | Voice name. Empty uses the system default. Also selectable from the player. |
+| `mdReadAloud.followAlong` | `true` | Scroll the editor to keep the sentence being read visible. |
+| `mdReadAloud.autoOpenPreview` | `false` | Open the preview beside the editor whenever a Markdown file is opened. |
+| `mdReadAloud.autoReveal` | `true` | Show the Read Aloud panel when a Markdown file is opened. |
 
 ## Requirements
 
-- **macOS / Windows**: works out of the box with the system voices.
-- **Linux**: install `speech-dispatcher` and a synthesizer such as `espeak-ng`, then restart VS Code. If no voices are found, the player shows a notice.
+- **VS Code** 1.90 or later.
+- **Voices** come from your operating system:
+  - **macOS and Windows:** work out of the box. Add more voices in your system's speech or accessibility settings.
+  - **Linux:** install `speech-dispatcher` and a synthesizer such as `espeak-ng`, then restart VS Code. If no voices are found, the player tells you.
 
-## Privacy & security
+Markdown files claimed by other extensions' languages work too, for example Nuxt MDC (`mdc`), MDX and Copilot prompt files.
 
-Everything runs locally: there is no telemetry, no network access, and no code execution. The preview is sandboxed and sanitizes any HTML in your markdown. See [SECURITY.md](SECURITY.md) for details and how to report a vulnerability.
+## Privacy and security
 
-## Development
+- **No network access, no telemetry.** The extension has no runtime dependencies and sends nothing anywhere.
+- **Sandboxed preview.** A strict Content Security Policy is in place, and any HTML in your Markdown is sanitized before display.
+- **Safe links.** Web links open through VS Code's trusted-domain prompt. File links can only open files inside the document's workspace folder.
+- **Restricted Mode.** It's safe to use in untrusted workspaces.
 
-```bash
-npm install
-npm test          # compile + unit tests for the markdown segmenter
-```
+See [SECURITY.md](SECURITY.md) for details and how to report a vulnerability.
 
-Press **F5** in VS Code to launch an Extension Development Host. It opens the `sample/` folder, which contains a test document.
+## Known limitations
 
-Package a `.vsix` with `npm run package`.
+- The preview uses VS Code's built-in Markdown renderer. Content that needs other extensions' preview scripts, such as Mermaid diagrams, isn't drawn (it is announced when read).
+- The preview loads remote `https` images, as VS Code's own preview does.
+- Pausing restarts the current sentence when you resume. Pausing mid-sentence isn't reliable in VS Code's speech engine.
+- After reloading the window, the preview has to be reopened.
+
+## Contributing
+
+Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) to get set up.
+
+## License
+
+[MIT](LICENSE) © 2026 Vimukthi Jayasinghe
