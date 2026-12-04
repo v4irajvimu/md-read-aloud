@@ -12,9 +12,6 @@ export function playerMarkup(): string {
   return /* html */ `
   <div class="player" role="toolbar" aria-label="Read aloud player">
     <div class="controls">
-      <button id="stop" class="icon" title="Stop" aria-label="Stop">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg>
-      </button>
       <button id="prev" class="icon" title="Previous sentence" aria-label="Previous sentence">
         <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="2" height="10" rx="0.5"/><path d="M13.5 3.2v9.6a.5.5 0 0 1-.78.42L5.6 8.42a.5.5 0 0 1 0-.84l7.12-4.8a.5.5 0 0 1 .78.42z"/></svg>
       </button>

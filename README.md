@@ -6,7 +6,7 @@ Speech comes from the speech engine built into VS Code (the Web Speech API in Ch
 
 ## Features
 
-- **Player panel**: stop, previous sentence, play/pause, next sentence, a speed setting (0.5×–2×) and a voice picker.
+- **Player panel**: previous sentence, play/pause, next sentence, a speed setting (0.5×–2×) and a voice picker.
 - **🎧 Read Aloud button**: click the headphones in the editor title bar. The editor switches to a rendered preview, a compact player appears in its top-right corner, and reading starts from your cursor. The sentence being read is highlighted in the preview. Double-click a paragraph to read from there, and use **Open Source** (in the preview's title bar) to go back to editing while it keeps reading.
 - **Preview beside the editor**: `Cmd+Alt+V` / `Ctrl+Alt+V` opens the same preview next to the editor instead. The sentence is then highlighted in both.
 - **Starts at your cursor**: playback begins at the sentence under the cursor.

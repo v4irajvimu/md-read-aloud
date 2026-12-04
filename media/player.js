@@ -41,7 +41,6 @@
   $('play').addEventListener('click', () => send({ type: 'command', command: 'playPause' }));
   $('next').addEventListener('click', () => send({ type: 'command', command: 'next' }));
   $('prev').addEventListener('click', () => send({ type: 'command', command: 'previous' }));
-  $('stop').addEventListener('click', () => send({ type: 'command', command: 'stop' }));
 
   rateSel.addEventListener('change', () => {
     rate = Number(rateSel.value) || 1;
@@ -79,7 +78,7 @@
       now.textContent = state === 'stopped' ? title : texts[index] || '';
       now.title = now.textContent;
     }
-    for (const id of ['play', 'next', 'prev', 'stop']) {
+    for (const id of ['play', 'next', 'prev']) {
       /** @type {HTMLButtonElement} */ ($(id)).disabled = texts.length === 0;
     }
     window.dispatchEvent(new CustomEvent('readaloud:render', { detail: { index, state } }));
