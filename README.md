@@ -11,7 +11,7 @@ Speech comes from the speech engine built into VS Code (the Web Speech API in Ch
 - **Preview beside the editor**: `Cmd+Alt+V` / `Ctrl+Alt+V` opens the same preview next to the editor instead. The sentence is then highlighted in both.
 - **Starts at your cursor**: playback begins at the sentence under the cursor.
 - **Follow along**: the current sentence is highlighted, and the editor scrolls to keep it visible.
-- **Understands markdown**: markdown syntax isn't read out. Link text, image alt text, list items and table rows are read; front matter and HTML comments are skipped. Code blocks are announced ("python code block").
+- **Understands markdown**: markdown syntax isn't read out. Link text, image alt text, list items and table rows are read; front matter and HTML comments are skipped. Code blocks are announced ("JavaScript code, 12 lines", "Mermaid diagram"), while short commands like `npm install` are read out. See `mdReadAloud.readCodeBlocks`.
 - **Keeps reading while you edit**: changing the document doesn't stop playback.
 
 ## Commands & shortcuts
@@ -36,7 +36,7 @@ There is also a **Read Aloud** item in the status bar.
 | `mdReadAloud.autoOpenPreview` | `false` | Open the preview (with its floating player) instead when a markdown file is opened. |
 | `mdReadAloud.rate` | `1` | Speech rate (0.5–2). |
 | `mdReadAloud.voice` | `""` | Voice name. Empty means the system default. |
-| `mdReadAloud.readCodeBlocks` | `announce` | `skip`, `announce` or `read`. |
+| `mdReadAloud.readCodeBlocks` | `smart` | `smart` reads 1–2 line shell commands and announces other code; `announce` always announces; `skip` leaves code out; `read` reads every line. |
 | `mdReadAloud.followAlong` | `true` | Scroll the editor to the sentence being read. |
 
 ## Requirements

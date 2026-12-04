@@ -565,7 +565,7 @@ export class ReadAloudController implements vscode.Disposable {
   }
 
   private codeBlockMode(): CodeBlockMode {
-    return vscode.workspace.getConfiguration(CONFIG).get<CodeBlockMode>('readCodeBlocks', 'announce');
+    return vscode.workspace.getConfiguration(CONFIG).get<CodeBlockMode>('readCodeBlocks', 'smart');
   }
 
   private speechSettings(): { rate: number; voice: string } {

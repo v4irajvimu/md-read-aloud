@@ -47,20 +47,47 @@ test('punctuation inside inline code does not split sentences', () => {
   assert.deepEqual(texts('Run `a.b()`. Next one.'), ['Run a.b().', 'Next one.']);
 });
 
-test('code blocks: announce (default), skip, read', () => {
+test('code blocks: smart (default), announce, skip, read', () => {
   const src = 'Before.\n\n```python\nprint("hi")\nx = 1\n```\n\nAfter.';
-  assert.deepEqual(texts(src), ['Before.', 'python code block.', 'After.']);
+  assert.deepEqual(texts(src), ['Before.', 'Python code, 2 lines.', 'After.']);
   assert.equal(raws(src)[1], '```python\nprint("hi")\nx = 1\n```');
+  assert.deepEqual(texts(src, { codeBlocks: 'announce' }), ['Before.', 'Python code, 2 lines.', 'After.']);
   assert.deepEqual(texts(src, { codeBlocks: 'skip' }), ['Before.', 'After.']);
   assert.deepEqual(texts(src, { codeBlocks: 'read' }), ['Before.', 'print("hi")', 'x = 1', 'After.']);
 });
 
+test('announcements name the language and count lines', () => {
+  const one = (fence: string, body: string, opts = {}) => texts('```' + fence + '\n' + body + '\n```', opts);
+  assert.deepEqual(one('ts', 'const a = 1;'), ['TypeScript code, 1 line.']);
+  assert.deepEqual(one('js', 'a()\n\nb()\nc()'), ['JavaScript code, 3 lines.']); // blank lines don't count
+  assert.deepEqual(one('{.rust title="x"}', 'fn main() {}'), ['Rust code, 1 line.']);
+  assert.deepEqual(one('mermaid', 'graph TD; A-->B'), ['Mermaid diagram.']);
+  assert.deepEqual(one('elm', 'main = text "hi"'), ['elm code, 1 line.']);
+  assert.deepEqual(one('constructor', 'x'), ['constructor code, 1 line.']);
+  assert.deepEqual(one('bash', 'a\nb\nc'), ['Shell commands, 3 lines.']);
+  assert.deepEqual(one('bash', 'echo "$(cat ${FILE})" | grep -v "[x]"', { codeBlocks: 'smart' }), ['Shell command.']);
+  assert.deepEqual(one('', 'a\nb\nc'), ['Code block, 3 lines.']);
+  assert.deepEqual(texts('```js\n\n```'), []); // empty block: nothing to say
+});
+
+test('smart mode reads short commands, without the prompt', () => {
+  assert.deepEqual(texts('Install:\n\n```bash\n$ npm install md-read-aloud\n```'), ['Install:', 'npm install md-read-aloud']);
+  assert.deepEqual(texts('```sh\ncd ~/project && npm test\ngit push\n```'), ['cd ~/project && npm test', 'git push']);
+  assert.deepEqual(texts('```\nHello world\n```'), ['Hello world']);
+  // three lines, or a programming language, or a long line: announced
+  assert.deepEqual(texts('```sh\na\nb\nc\n```'), ['Shell commands, 3 lines.']);
+  assert.deepEqual(texts('```js\nnpm()\n```'), ['JavaScript code, 1 line.']);
+  assert.deepEqual(texts('```sh\n' + 'x'.repeat(81) + '\n```'), ['Shell command.']);
+  const segs = segment('```sh\n$ git push\n```');
+  assert.equal('```sh\n$ git push\n```'.slice(segs[0].start, segs[0].end), '$ git push');
+});
+
 test('unclosed fence runs to end of document', () => {
-  assert.deepEqual(texts('Hi.\n\n```\ncode'), ['Hi.', 'Code block.']);
+  assert.deepEqual(texts('Hi.\n\n```js\ncode'), ['Hi.', 'JavaScript code, 1 line.']);
 });
 
 test('indented code block, but not list continuation', () => {
-  assert.deepEqual(texts('Para.\n\n    code here\n\nEnd.'), ['Para.', 'Code block.', 'End.']);
+  assert.deepEqual(texts('Para.\n\n    code(here);\n    more();\n    end();\n\nEnd.'), ['Para.', 'Code block, 3 lines.', 'End.']);
   assert.deepEqual(texts('- item\n\n    continued paragraph.'), ['item', 'continued paragraph.']);
 });
 

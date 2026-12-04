@@ -206,16 +206,18 @@
         "mdReadAloud.readCodeBlocks": {
           "type": "string",
           "enum": [
-            "skip",
+            "smart",
             "announce",
+            "skip",
             "read"
           ],
           "enumDescriptions": [
+            "Read short shell commands and plain-text snippets (1-2 short lines, e.g. `npm install`); announce everything else.",
+            "Announce code blocks instead of reading them, e.g. \"JavaScript code, 12 lines.\"",
             "Skip code blocks entirely.",
-            "Say \"Code block.\" instead of reading the code.",
-            "Read the contents of code blocks."
+            "Read every line of every code block."
           ],
-          "default": "announce",
+          "default": "smart",
           "description": "How fenced and indented code blocks are handled."
         },
         "mdReadAloud.followAlong": {

@@ -15,8 +15,18 @@ This is a sample document for trying the extension. Click the headphones button 
 > Block quotes are read as normal text.
 > They can span several lines.
 
+Short commands are read out:
+
+```bash
+$ npm install md-read-aloud
+```
+
+Longer code is announced instead:
+
 ```js
-console.log("Code blocks are announced, not read.");
+function greet(name) {
+  console.log(`Hello, ${name}!`);
+}
 ```
 
 | Shortcut | Action |

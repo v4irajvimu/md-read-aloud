@@ -14,7 +14,14 @@ export interface Segment {
   end: number;
 }
 
-export type CodeBlockMode = 'skip' | 'announce' | 'read';
+/**
+ * How code blocks are spoken:
+ * - `skip`: left out.
+ * - `announce`: described, e.g. "JavaScript code, 12 lines."
+ * - `smart`: short shell commands / plain text (1–2 short lines) are read, the rest announced.
+ * - `read`: every line is read.
+ */
+export type CodeBlockMode = 'skip' | 'announce' | 'smart' | 'read';
 
 export interface SegmentOptions {
   codeBlocks?: CodeBlockMode;
@@ -81,21 +88,23 @@ function collectBlocks(src: string, mode: CodeBlockMode): Block[] {
     }
   };
 
-  const addCode = (content: Line[], start: number, end: number, lang: string) => {
-    if (mode === 'skip') {
+  const addCode = (content: Line[], start: number, end: number, info: string) => {
+    const codeLines = content.filter((l) => !BLANK.test(l.text));
+    if (mode === 'skip' || codeLines.length === 0) {
       return;
     }
-    if (mode === 'announce') {
-      blocks.push({ kind: 'fixed', start, end, text: lang ? `${lang} code block.` : 'Code block.' });
+    const lang = normalizeLang(info);
+    const readLines = mode === 'read' || (mode === 'smart' && isSpeakableSnippet(lang, codeLines));
+    if (!readLines) {
+      blocks.push({ kind: 'fixed', start, end, text: describeCode(lang, codeLines.length) });
       return;
     }
-    for (const l of content) {
-      const trimmed = l.text.trim();
-      if (!trimmed) {
-        continue;
-      }
+    for (const l of codeLines) {
       const lead = l.text.length - l.text.trimStart().length;
-      blocks.push({ kind: 'fixed', start: l.start + lead, end: l.start + lead + trimmed.length, text: trimmed });
+      const trimmed = l.text.trim();
+      // A shell prompt ("$ npm i") isn't part of the command.
+      const text = mode === 'smart' ? trimmed.replace(SHELL_PROMPT, '') : trimmed;
+      blocks.push({ kind: 'fixed', start: l.start + lead, end: l.start + lead + trimmed.length, text });
     }
   };
 
@@ -250,6 +259,83 @@ function collectBlocks(src: string, mode: CodeBlockMode): Block[] {
   return blocks;
 }
 
+// ------------------------------------------------------------------ code blocks
+
+const LANGUAGE_NAMES: Record<string, string> = {
+  js: 'JavaScript', javascript: 'JavaScript', jsx: 'JavaScript', mjs: 'JavaScript', cjs: 'JavaScript',
+  ts: 'TypeScript', typescript: 'TypeScript', tsx: 'TypeScript',
+  py: 'Python', python: 'Python', python3: 'Python',
+  rb: 'Ruby', ruby: 'Ruby',
+  go: 'Go', golang: 'Go',
+  rs: 'Rust', rust: 'Rust',
+  java: 'Java', kt: 'Kotlin', kotlin: 'Kotlin', scala: 'Scala', groovy: 'Groovy',
+  swift: 'Swift', objc: 'Objective-C', 'objective-c': 'Objective-C', dart: 'Dart',
+  c: 'C', h: 'C', cpp: 'C++', 'c++': 'C++', cc: 'C++', hpp: 'C++', cs: 'C#', csharp: 'C#', fs: 'F#', fsharp: 'F#',
+  php: 'PHP', lua: 'Lua', perl: 'Perl', pl: 'Perl', r: 'R', julia: 'Julia', elixir: 'Elixir', ex: 'Elixir',
+  erlang: 'Erlang', haskell: 'Haskell', hs: 'Haskell', clojure: 'Clojure', clj: 'Clojure', ocaml: 'OCaml',
+  zig: 'Zig', nim: 'Nim', vb: 'Visual Basic', matlab: 'MATLAB',
+  html: 'HTML', xml: 'XML', svg: 'SVG', vue: 'Vue', svelte: 'Svelte',
+  css: 'CSS', scss: 'SCSS', sass: 'Sass', less: 'Less',
+  json: 'JSON', jsonc: 'JSON', json5: 'JSON', yaml: 'YAML', yml: 'YAML', toml: 'TOML', ini: 'INI',
+  csv: 'CSV', sql: 'SQL', graphql: 'GraphQL', gql: 'GraphQL', proto: 'Protocol Buffers', protobuf: 'Protocol Buffers',
+  md: 'Markdown', markdown: 'Markdown', tex: 'LaTeX', latex: 'LaTeX',
+  dockerfile: 'Dockerfile', docker: 'Dockerfile', makefile: 'Makefile', make: 'Makefile', cmake: 'CMake',
+  hcl: 'Terraform', terraform: 'Terraform', tf: 'Terraform', nginx: 'nginx', diff: 'Diff', patch: 'Diff',
+  regex: 'Regular expression', asm: 'Assembly', wasm: 'WebAssembly', solidity: 'Solidity', sol: 'Solidity',
+};
+
+const SHELL_LANGUAGES = new Set([
+  'sh', 'bash', 'zsh', 'fish', 'shell', 'shellscript', 'console', 'terminal', 'cmd', 'bat', 'batch',
+  'powershell', 'ps', 'ps1', 'pwsh',
+]);
+const DIAGRAM_LANGUAGES: Record<string, string> = {
+  mermaid: 'Mermaid diagram', plantuml: 'PlantUML diagram', puml: 'PlantUML diagram',
+  dot: 'Graphviz diagram', graphviz: 'Graphviz diagram', d2: 'D2 diagram', math: 'Math block', katex: 'Math block',
+};
+const PLAIN_LANGUAGES = new Set(['', 'text', 'txt', 'plaintext', 'plain', 'none', 'output']);
+const SHELL_PROMPT = /^(?:\$|%|>|PS>|PS [^>]*>)\s+/;
+const CODE_SYMBOLS = /[{}()[\];=<>|&$`\\^*%@~"']/g;
+
+/** "```{.python title=x}" → "python" */
+function normalizeLang(info: string): string {
+  return info.replace(/^[{.]+/, '').split(/[\s{},]/)[0].toLowerCase();
+}
+
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+/** e.g. "JavaScript code, 12 lines." / "Shell command." / "Mermaid diagram." */
+export function describeCode(lang: string, lineCount: number): string {
+  if (Object.hasOwn(DIAGRAM_LANGUAGES, lang)) {
+    return `${DIAGRAM_LANGUAGES[lang]}.`;
+  }
+  if (SHELL_LANGUAGES.has(lang)) {
+    return lineCount === 1 ? 'Shell command.' : `Shell commands, ${plural(lineCount, 'line')}.`;
+  }
+  if (PLAIN_LANGUAGES.has(lang)) {
+    return `Code block, ${plural(lineCount, 'line')}.`;
+  }
+  const name = Object.hasOwn(LANGUAGE_NAMES, lang) ? LANGUAGE_NAMES[lang] : lang;
+  return `${name} code, ${plural(lineCount, 'line')}.`;
+}
+
+/**
+ * Smart mode reads a block only if it is short and reads naturally: one or two
+ * short lines of shell or plain text with few symbols (`npm install`, `git push`).
+ */
+export function isSpeakableSnippet(lang: string, codeLines: { text: string }[]): boolean {
+  if (codeLines.length > 2 || !(SHELL_LANGUAGES.has(lang) || PLAIN_LANGUAGES.has(lang))) {
+    return false;
+  }
+  return codeLines.every((l) => {
+    const t = l.text.trim().replace(SHELL_PROMPT, '');
+    return t.length > 0 && t.length <= 80 && (t.match(CODE_SYMBOLS)?.length ?? 0) <= 4;
+  });
+}
+
+// ------------------------------------------------------------------ inline cleanup
+
 const ENTITIES: Record<string, string> = {
   amp: '&',
   lt: '<',
@@ -356,7 +442,7 @@ function trimRange(s: string, a: number, z: number): [number, number] {
 }
 
 export function segment(source: string, opts: SegmentOptions = {}): Segment[] {
-  const blocks = collectBlocks(source, opts.codeBlocks ?? 'announce');
+  const blocks = collectBlocks(source, opts.codeBlocks ?? 'smart');
   const sentenceSplitter = new Intl.Segmenter(opts.locale, { granularity: 'sentence' });
   const out: Segment[] = [];
 
