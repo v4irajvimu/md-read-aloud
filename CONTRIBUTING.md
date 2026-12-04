@@ -10,7 +10,10 @@ cd md-read-aloud
 npm install
 ```
 
-Press **F5** in VS Code to start an Extension Development Host. It opens the `sample/` folder, whose `test.md` exercises most features.
+Press **F5** in VS Code to start an Extension Development Host. It opens the `sample/` folder:
+
+- `test.md` exercises most features and edge cases.
+- `demo.md` is the realistic document used for the screenshots in `images/screenshots/` and the user guide.
 
 ## Scripts
 

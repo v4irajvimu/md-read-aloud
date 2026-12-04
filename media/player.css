@@ -1,11 +1,18 @@
 :root {
-  color-scheme: light dark;
+  /* Follow VS Code's theme, not the OS: "light dark" would pick a dark canvas on a
+     light VS Code theme when the OS is in dark mode. */
+  color-scheme: dark;
   --ra-border: var(--vscode-widget-border, var(--vscode-editorWidget-border, rgba(128, 128, 128, 0.32)));
   --ra-surface: var(--vscode-editorWidget-background, var(--vscode-editor-background));
   --ra-accent: var(--vscode-button-background, #0e639c);
   --ra-accent-fg: var(--vscode-button-foreground, #fff);
   --ra-hover: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.18));
   --ra-muted: var(--vscode-descriptionForeground, rgba(128, 128, 128, 0.9));
+}
+
+:root:has(body.vscode-light),
+:root:has(body.vscode-high-contrast-light) {
+  color-scheme: light;
 }
 
 body {

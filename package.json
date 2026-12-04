@@ -213,24 +213,28 @@
         "mdReadAloud.autoReveal": {
           "type": "boolean",
           "default": true,
-          "description": "Show the Read Aloud player panel automatically when a markdown file is opened."
+          "description": "Show the Read Aloud panel at the bottom when a Markdown file is opened.",
+          "order": 5
         },
         "mdReadAloud.autoOpenPreview": {
           "type": "boolean",
           "default": false,
-          "description": "Open a rendered preview with a floating player beside the editor when a markdown file is opened. While the preview is open it does the reading, and the sentence is highlighted in both the preview and the editor."
+          "description": "Open the Read Aloud preview beside the editor whenever a Markdown file is opened.",
+          "order": 4
         },
         "mdReadAloud.rate": {
           "type": "number",
           "default": 1,
           "minimum": 0.5,
           "maximum": 2,
-          "description": "Speech rate (0.5 – 2)."
+          "description": "Speech rate, from 0.5 (slow) to 2 (fast). Also adjustable from the player.",
+          "order": 1
         },
         "mdReadAloud.voice": {
           "type": "string",
           "default": "",
-          "description": "Name of the speech synthesis voice to use. Empty uses the system default."
+          "description": "Name of the voice to use. Leave empty for the system default. Also selectable from the player.",
+          "order": 2
         },
         "mdReadAloud.readCodeBlocks": {
           "type": "string",
@@ -247,12 +251,14 @@
             "Read every line of every code block."
           ],
           "default": "smart",
-          "description": "How fenced and indented code blocks are handled."
+          "description": "How fenced and indented code blocks are handled.",
+          "order": 0
         },
         "mdReadAloud.followAlong": {
           "type": "boolean",
           "default": true,
-          "description": "Scroll the editor to keep the sentence being read visible."
+          "description": "Scroll the editor to keep the sentence being read visible.",
+          "order": 3
         }
       }
     }

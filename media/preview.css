@@ -2,6 +2,8 @@
 
 body.preview {
   padding: 0;
+  background-color: var(--vscode-editor-background);
+  color: var(--vscode-editor-foreground);
   font-family: var(--vscode-markdown-font-family, -apple-system, BlinkMacSystemFont, 'Segoe WPC', 'Segoe UI', system-ui, sans-serif);
   font-size: var(--vscode-markdown-font-size, 14px);
   line-height: var(--vscode-markdown-line-height, 1.6);

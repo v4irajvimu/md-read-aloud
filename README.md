@@ -11,7 +11,14 @@
 </p>
 
 <p align="center">
-  <img src="images/screenshot.png" alt="A Markdown file and its Read Aloud preview side by side. The sentence being read is highlighted in both, and the floating player sits in the preview's top-right corner." width="900">
+  <img src="images/demo.gif" alt="Markdown Read Aloud reading a document. A box moves from sentence to sentence in the preview, and the same sentence is highlighted in the editor." width="900">
+</p>
+
+<p align="center">
+  <a href="https://github.com/v4irajvimu/md-read-aloud/blob/main/docs/USER_GUIDE.md"><strong>User Guide</strong></a> ·
+  <a href="#getting-started">Getting started</a> ·
+  <a href="#settings">Settings</a> ·
+  <a href="https://github.com/v4irajvimu/md-read-aloud/blob/main/CHANGELOG.md">Changelog</a>
 </p>
 
 ## Features
@@ -32,7 +39,17 @@
 3. Use the floating player, or the shortcuts below, to pause and skip.
 4. Click **Open Source** in the preview's title bar to go back to editing. Reading continues.
 
+<img src="images/screenshots/getting-started.png" alt="The headphones button in the editor title bar, and the Read Aloud status bar item" width="900">
+
 Prefer the source and preview side by side? Press <kbd>Cmd</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd>) instead.
+
+<img src="images/screenshots/side-by-side.png" alt="The Markdown source and its preview side by side, with the sentence being read highlighted in both" width="900">
+
+### The player
+
+<img src="images/screenshots/player.png" alt="The floating player: previous sentence, play/pause, next sentence, position, speed and voice" width="640">
+
+For a complete walkthrough, including voices, troubleshooting and what exactly gets read, see the **[User Guide](docs/USER_GUIDE.md)**.
 
 ## Commands and keyboard shortcuts
 

@@ -7,6 +7,8 @@ out/test/**
 node_modules/**
 .gitignore
 images/icon.svg
-images/screenshot.png
+images/screenshots/**
+images/demo.gif
+docs/**
 SECURITY.md
 CONTRIBUTING.md
