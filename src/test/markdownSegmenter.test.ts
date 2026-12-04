@@ -1,0 +1,113 @@
+import { test } from 'node:test';
+import * as assert from 'node:assert/strict';
+import { cleanMarkdown, segment, segmentIndexAt } from '../markdownSegmenter';
+
+const texts = (src: string, opts = {}) => segment(src, opts).map((s) => s.text);
+const raws = (src: string, opts = {}) => segment(src, opts).map((s) => src.slice(s.start, s.end));
+
+test('splits a paragraph into sentences with exact source ranges', () => {
+  const src = 'First sentence here. Second one!\nStill second? Third.';
+  assert.deepEqual(texts(src), ['First sentence here.', 'Second one!', 'Still second?', 'Third.']);
+  assert.deepEqual(raws(src), ['First sentence here.', 'Second one!', 'Still second?', 'Third.']);
+});
+
+test('joins soft-wrapped lines into one sentence', () => {
+  const src = 'This sentence is\nwrapped across lines.';
+  assert.deepEqual(texts(src), ['This sentence is wrapped across lines.']);
+  assert.deepEqual(raws(src), [src]);
+});
+
+test('headings: ATX and setext', () => {
+  const src = '# Title ##\n\nSub\n===\n\nBody.';
+  assert.deepEqual(texts(src), ['Title', 'Sub', 'Body.']);
+  assert.equal(raws(src)[0], 'Title ##');
+});
+
+test('lists, task lists and nested items', () => {
+  const src = '- one\n- [x] two done\n  1. nested item\n* three';
+  assert.deepEqual(texts(src), ['one', 'two done', 'nested item', 'three']);
+  assert.deepEqual(raws(src), ['one', 'two done', 'nested item', 'three']);
+});
+
+test('numbered list markers are not read as sentences', () => {
+  assert.deepEqual(texts('1. First item. More.\n2. Second item'), ['First item.', 'More.', 'Second item']);
+});
+
+test('links, images, emphasis, inline code', () => {
+  const src = 'See [the docs](https://example.com/a(b)) and ![a cat](cat.png). Use `npm i` **now** _please_ ~~not~~.';
+  assert.deepEqual(texts(src), ['See the docs and a cat.', 'Use npm i now please not.']);
+});
+
+test('bare urls and snake_case', () => {
+  assert.deepEqual(texts('Visit https://example.com/x for my_var_name.'), ['Visit link for my_var_name.']);
+  assert.deepEqual(texts('Go to https://example.com. Then stop.'), ['Go to link.', 'Then stop.']);
+});
+
+test('punctuation inside inline code does not split sentences', () => {
+  assert.deepEqual(texts('Run `a.b()`. Next one.'), ['Run a.b().', 'Next one.']);
+});
+
+test('code blocks: announce (default), skip, read', () => {
+  const src = 'Before.\n\n```python\nprint("hi")\nx = 1\n```\n\nAfter.';
+  assert.deepEqual(texts(src), ['Before.', 'python code block.', 'After.']);
+  assert.equal(raws(src)[1], '```python\nprint("hi")\nx = 1\n```');
+  assert.deepEqual(texts(src, { codeBlocks: 'skip' }), ['Before.', 'After.']);
+  assert.deepEqual(texts(src, { codeBlocks: 'read' }), ['Before.', 'print("hi")', 'x = 1', 'After.']);
+});
+
+test('unclosed fence runs to end of document', () => {
+  assert.deepEqual(texts('Hi.\n\n```\ncode'), ['Hi.', 'Code block.']);
+});
+
+test('indented code block, but not list continuation', () => {
+  assert.deepEqual(texts('Para.\n\n    code here\n\nEnd.'), ['Para.', 'Code block.', 'End.']);
+  assert.deepEqual(texts('- item\n\n    continued paragraph.'), ['item', 'continued paragraph.']);
+});
+
+test('front matter, comments, thematic breaks and link definitions are skipped', () => {
+  const src = '---\ntitle: x\n---\n\n<!-- hidden -->\nVisible.\n\n---\n\n[ref]: https://x.y\n\nEnd.';
+  assert.deepEqual(texts(src), ['Visible.', 'End.']);
+});
+
+test('tables are read row by row, delimiter skipped', () => {
+  const src = '| Name | Age |\n|------|----:|\n| **Ann** | 30 |\n| Bob | 41 |';
+  assert.deepEqual(texts(src), ['Name, Age', 'Ann, 30', 'Bob, 41']);
+  assert.equal(raws(src)[1], '| **Ann** | 30 |');
+});
+
+test('blockquotes, including multi-line and nested list', () => {
+  const src = '> Quoted text\n> continues. Next sentence.\n>\n> - quoted item';
+  assert.deepEqual(texts(src), ['Quoted text continues.', 'Next sentence.', 'quoted item']);
+});
+
+test('html tags are stripped, img alt is kept, entities decoded', () => {
+  assert.deepEqual(texts('<p align="center"><img src="x.png" alt="Logo"></p>\n\nTom &amp; Jerry&#33;'), [
+    'Logo',
+    'Tom & Jerry!',
+  ]);
+});
+
+test('CRLF line endings keep offsets right', () => {
+  const src = '# Head\r\n\r\nOne. Two.\r\n';
+  assert.deepEqual(raws(src), ['Head', 'One.', 'Two.']);
+});
+
+test('empty and whitespace-only documents', () => {
+  assert.deepEqual(segment(''), []);
+  assert.deepEqual(segment('\n\n  \n'), []);
+});
+
+test('segmentIndexAt', () => {
+  const src = 'Aaa. Bbb.\n\nCcc.';
+  const segs = segment(src);
+  assert.equal(segmentIndexAt(segs, 0), 0);
+  assert.equal(segmentIndexAt(segs, 4), 0); // right after "Aaa."
+  assert.equal(segmentIndexAt(segs, 6), 1);
+  assert.equal(segmentIndexAt(segs, 10), 2); // blank line -> next sentence
+  assert.equal(segmentIndexAt(segs, 999), 2);
+  assert.equal(segmentIndexAt([], 0), -1);
+});
+
+test('cleanMarkdown handles escapes', () => {
+  assert.equal(cleanMarkdown('1\\. not a list \\*star\\*'), '1. not a list *star*');
+});

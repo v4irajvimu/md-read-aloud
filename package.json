@@ -1,0 +1,193 @@
+{
+  "name": "md-read-aloud",
+  "displayName": "Markdown Read Aloud",
+  "description": "Read markdown files aloud with the built-in speech synthesis engine. Small player with play/pause and sentence skip.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/v4irajvimu/md-read-aloud.git"
+  },
+  "bugs": {
+    "url": "https://github.com/v4irajvimu/md-read-aloud/issues"
+  },
+  "homepage": "https://github.com/v4irajvimu/md-read-aloud#readme",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "markdown",
+    "tts",
+    "text to speech",
+    "read aloud",
+    "accessibility"
+  ],
+  "activationEvents": [
+    "onLanguage:markdown",
+    "onLanguage:mdc",
+    "onLanguage:mdx",
+    "onLanguage:prompt",
+    "onLanguage:instructions",
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "mdReadAloud",
+          "title": "Read Aloud",
+          "icon": "$(unmute)"
+        }
+      ]
+    },
+    "views": {
+      "mdReadAloud": [
+        {
+          "type": "webview",
+          "id": "mdReadAloud.player",
+          "name": "Player"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "mdReadAloud.playPause",
+        "title": "Play / Pause",
+        "category": "Read Aloud",
+        "icon": "$(play)"
+      },
+      {
+        "command": "mdReadAloud.next",
+        "title": "Next Sentence",
+        "category": "Read Aloud",
+        "icon": "$(chevron-right)"
+      },
+      {
+        "command": "mdReadAloud.previous",
+        "title": "Previous Sentence",
+        "category": "Read Aloud",
+        "icon": "$(chevron-left)"
+      },
+      {
+        "command": "mdReadAloud.stop",
+        "title": "Stop",
+        "category": "Read Aloud",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "mdReadAloud.readFromCursor",
+        "title": "Read From Cursor",
+        "category": "Read Aloud",
+        "icon": "$(unmute)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "mdReadAloud.playPause",
+          "when": "mdReadAloud.activeIsMarkdown",
+          "group": "navigation@100"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "mdReadAloud.readFromCursor",
+          "when": "mdReadAloud.activeIsMarkdown",
+          "group": "navigation@100"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "mdReadAloud.readFromCursor",
+          "when": "mdReadAloud.activeIsMarkdown"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "mdReadAloud.playPause",
+        "key": "ctrl+alt+r",
+        "mac": "cmd+alt+r",
+        "when": "mdReadAloud.activeIsMarkdown || mdReadAloud.hasDocument"
+      },
+      {
+        "command": "mdReadAloud.next",
+        "key": "ctrl+alt+]",
+        "mac": "cmd+alt+]",
+        "when": "mdReadAloud.activeIsMarkdown || mdReadAloud.hasDocument"
+      },
+      {
+        "command": "mdReadAloud.previous",
+        "key": "ctrl+alt+[",
+        "mac": "cmd+alt+[",
+        "when": "mdReadAloud.activeIsMarkdown || mdReadAloud.hasDocument"
+      },
+      {
+        "command": "mdReadAloud.stop",
+        "key": "ctrl+alt+.",
+        "mac": "cmd+alt+.",
+        "when": "mdReadAloud.activeIsMarkdown || mdReadAloud.hasDocument"
+      }
+    ],
+    "configuration": {
+      "title": "Markdown Read Aloud",
+      "properties": {
+        "mdReadAloud.autoReveal": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the Read Aloud player panel automatically when a markdown file is opened."
+        },
+        "mdReadAloud.rate": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.5,
+          "maximum": 2,
+          "description": "Speech rate (0.5 – 2)."
+        },
+        "mdReadAloud.voice": {
+          "type": "string",
+          "default": "",
+          "description": "Name of the speech synthesis voice to use. Empty uses the system default."
+        },
+        "mdReadAloud.readCodeBlocks": {
+          "type": "string",
+          "enum": [
+            "skip",
+            "announce",
+            "read"
+          ],
+          "enumDescriptions": [
+            "Skip code blocks entirely.",
+            "Say \"Code block.\" instead of reading the code.",
+            "Read the contents of code blocks."
+          ],
+          "default": "announce",
+          "description": "How fenced and indented code blocks are handled."
+        },
+        "mdReadAloud.followAlong": {
+          "type": "boolean",
+          "default": true,
+          "description": "Scroll the editor to keep the sentence being read visible."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "npm run compile && node --test \"out/test/**/*.test.js\"",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.0.0",
+    "typescript": "^5.4.0"
+  }
+}
