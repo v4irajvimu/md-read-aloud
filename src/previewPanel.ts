@@ -35,12 +35,19 @@ export class PreviewPanel implements PlayerHost, vscode.Disposable {
     return this.doc;
   }
 
-  /** Opens (or reveals) the preview beside the editor and renders `doc`. */
-  async show(doc: vscode.TextDocument, preserveFocus: boolean): Promise<void> {
+  get viewColumn(): vscode.ViewColumn | undefined {
+    return this.panel?.viewColumn;
+  }
+
+  /**
+   * Opens the preview in `column` (moving it there if it is already open) and renders `doc`.
+   * `ViewColumn.Active` replaces the editor's tab view, like the built-in "Open Preview".
+   */
+  async show(doc: vscode.TextDocument, column: vscode.ViewColumn, preserveFocus: boolean): Promise<void> {
     if (!this.panel) {
-      this.createPanel(doc, preserveFocus);
+      this.createPanel(doc, column, preserveFocus);
     } else {
-      this.panel.reveal(undefined, preserveFocus);
+      this.panel.reveal(column, preserveFocus);
     }
     await this.render(doc);
   }
@@ -61,7 +68,7 @@ export class PreviewPanel implements PlayerHost, vscode.Disposable {
     const seq = ++this.renderSeq;
     let html: string;
     try {
-      html = await vscode.commands.executeCommand<string>('markdown.api.render', doc.getText());
+      html = await vscode.commands.executeCommand<string>('markdown.api.render', blankFrontMatter(doc.getText()));
     } catch {
       // Built-in markdown extension disabled: fall back to plain text.
       html = `<pre>${escapeHtml(doc.getText())}</pre>`;
@@ -89,14 +96,17 @@ export class PreviewPanel implements PlayerHost, vscode.Disposable {
     this.panel?.dispose();
   }
 
-  private createPanel(doc: vscode.TextDocument, preserveFocus: boolean): void {
+  private createPanel(doc: vscode.TextDocument, column: vscode.ViewColumn, preserveFocus: boolean): void {
     const panel = vscode.window.createWebviewPanel(
       PreviewPanel.viewType,
       `Read Aloud: ${path.basename(doc.uri.path)}`,
-      { viewColumn: vscode.ViewColumn.Beside, preserveFocus },
+      { viewColumn: column, preserveFocus },
       { ...this.webviewOptions(doc), retainContextWhenHidden: true, enableFindWidget: true },
     );
-    panel.iconPath = new vscode.ThemeIcon('unmute');
+    panel.iconPath = {
+      light: vscode.Uri.joinPath(this.extensionUri, 'images', 'headphones-light.svg'),
+      dark: vscode.Uri.joinPath(this.extensionUri, 'images', 'headphones-dark.svg'),
+    };
     this.panel = panel;
     this.rootsKey = (this.webviewOptions(doc).localResourceRoots ?? []).map((u) => u.toString()).join('|');
     this.ready = false;
@@ -209,6 +219,15 @@ export class PreviewPanel implements PlayerHost, vscode.Disposable {
     this._onMessage.dispose();
     this._onDidClose.dispose();
   }
+}
+
+/**
+ * Hides YAML front matter (as VS Code's preview does) by blanking its lines, so the
+ * rendered blocks keep their `data-line` numbers.
+ */
+export function blankFrontMatter(text: string): string {
+  const m = /^---[ \t]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?=\r?\n|$)/.exec(text);
+  return m ? m[0].replace(/[^\r\n]/g, '') + text.slice(m[0].length) : text;
 }
 
 function escapeHtml(s: string): string {

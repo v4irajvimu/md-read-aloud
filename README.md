@@ -7,7 +7,8 @@ Speech comes from the speech engine built into VS Code (the Web Speech API in Ch
 ## Features
 
 - **Player panel**: stop, previous sentence, play/pause, next sentence, a speed setting (0.5×–2×) and a voice picker.
-- **Preview with a floating player**: click the preview button in the editor title bar (or press `Cmd+Alt+V` / `Ctrl+Alt+V`) to open a rendered preview beside the editor, with a compact player in its top-right corner. The sentence being read is highlighted in both the preview and the editor. Double-click a paragraph in the preview to start reading from there.
+- **🎧 Read Aloud button**: click the headphones in the editor title bar. The editor switches to a rendered preview, a compact player appears in its top-right corner, and reading starts from your cursor. The sentence being read is highlighted in the preview. Double-click a paragraph to read from there, and use **Open Source** (in the preview's title bar) to go back to editing while it keeps reading.
+- **Preview beside the editor**: `Cmd+Alt+V` / `Ctrl+Alt+V` opens the same preview next to the editor instead. The sentence is then highlighted in both.
 - **Starts at your cursor**: playback begins at the sentence under the cursor.
 - **Follow along**: the current sentence is highlighted, and the editor scrolls to keep it visible.
 - **Understands markdown**: markdown syntax isn't read out. Link text, image alt text, list items and table rows are read; front matter and HTML comments are skipped. Code blocks are announced ("python code block").
@@ -21,10 +22,11 @@ Speech comes from the speech engine built into VS Code (the Web Speech API in Ch
 | Read Aloud: Next Sentence | `Cmd+Alt+]` | `Ctrl+Alt+]` |
 | Read Aloud: Previous Sentence | `Cmd+Alt+[` | `Ctrl+Alt+[` |
 | Read Aloud: Stop | `Cmd+Alt+.` | `Ctrl+Alt+.` |
-| Read Aloud: Open Preview with Player | `Cmd+Alt+V` | `Ctrl+Alt+V` |
+| Read Aloud (🎧: preview in place and start reading) | editor title bar | editor title bar |
+| Read Aloud: Open Preview with Player (beside) | `Cmd+Alt+V` | `Ctrl+Alt+V` |
 | Read Aloud: Read From Cursor | editor context menu | editor context menu |
 
-There is also a play button in the editor title bar and a **Read Aloud** item in the status bar.
+There is also a **Read Aloud** item in the status bar.
 
 ## Settings
 

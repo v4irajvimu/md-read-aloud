@@ -23,6 +23,8 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('mdReadAloud.next', () => controller.next()),
     vscode.commands.registerCommand('mdReadAloud.previous', () => controller.previous()),
     vscode.commands.registerCommand('mdReadAloud.stop', () => controller.stop()),
+    vscode.commands.registerCommand('mdReadAloud.readAloud', () => controller.readAloud()),
+    vscode.commands.registerCommand('mdReadAloud.showSource', () => controller.showSource()),
     vscode.commands.registerCommand('mdReadAloud.openPreview', () => controller.openPreview()),
   );
 

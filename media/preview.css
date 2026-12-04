@@ -89,10 +89,14 @@ body[data-state='playing'] .floating {
 
 ::highlight(readaloud) {
   background-color: var(--vscode-editor-findMatchBackground, rgba(234, 92, 0, 0.45));
+  /* underline keeps it visible in themes whose find-match color is close to the background */
+  text-decoration: underline 2px var(--vscode-editor-findMatchBorder, var(--vscode-focusBorder, #e07a00));
+  text-underline-offset: 4px;
 }
 
 .ra-current {
   border-radius: 3px;
+  outline: 1px solid var(--vscode-editor-findMatchBorder, var(--vscode-focusBorder, transparent));
   background-color: var(--vscode-editor-findMatchBackground, rgba(234, 92, 0, 0.45));
   box-shadow: -6px 0 0 0 var(--vscode-editor-findMatchBackground, rgba(234, 92, 0, 0.45));
 }

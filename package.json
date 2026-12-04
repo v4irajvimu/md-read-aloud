@@ -56,6 +56,21 @@
     },
     "commands": [
       {
+        "command": "mdReadAloud.readAloud",
+        "title": "Read Aloud",
+        "category": "Read Aloud",
+        "icon": {
+          "light": "images/headphones-light.svg",
+          "dark": "images/headphones-dark.svg"
+        }
+      },
+      {
+        "command": "mdReadAloud.showSource",
+        "title": "Open Source",
+        "category": "Read Aloud",
+        "icon": "$(go-to-file)"
+      },
+      {
         "command": "mdReadAloud.playPause",
         "title": "Play / Pause",
         "category": "Read Aloud",
@@ -95,13 +110,13 @@
     "menus": {
       "editor/title": [
         {
-          "command": "mdReadAloud.openPreview",
+          "command": "mdReadAloud.readAloud",
           "when": "mdReadAloud.activeIsMarkdown",
-          "group": "navigation@99"
+          "group": "navigation@100"
         },
         {
-          "command": "mdReadAloud.playPause",
-          "when": "mdReadAloud.activeIsMarkdown",
+          "command": "mdReadAloud.showSource",
+          "when": "activeWebviewPanelId == 'mdReadAloud.preview'",
           "group": "navigation@100"
         }
       ],
@@ -113,6 +128,14 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "mdReadAloud.readAloud",
+          "when": "mdReadAloud.activeIsMarkdown"
+        },
+        {
+          "command": "mdReadAloud.showSource",
+          "when": "mdReadAloud.previewOpen"
+        },
         {
           "command": "mdReadAloud.readFromCursor",
           "when": "mdReadAloud.activeIsMarkdown"

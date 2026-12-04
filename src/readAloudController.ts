@@ -175,8 +175,46 @@ export class ReadAloudController implements vscode.Disposable {
     this.setState('stopped');
   }
 
-  /** Opens the rendered preview (with its floating player) beside the editor. */
-  async openPreview(preserveFocus = false): Promise<void> {
+  /**
+   * The headphones button: turns the markdown editor into the preview (same tab
+   * group), with the floating player, and starts reading from the cursor.
+   */
+  async readAloud(): Promise<void> {
+    const active = vscode.window.activeTextEditor?.document;
+    if (isMarkdown(active) && active !== this.doc) {
+      this.load(active);
+    }
+    if (!this.doc) {
+      void vscode.window.showInformationMessage('Open a markdown file to read it aloud.');
+      return;
+    }
+    if (this.segments.length === 0) {
+      void vscode.window.showInformationMessage('There is nothing to read in this file.');
+      return;
+    }
+    const cursor = this.cursorIndex(); // read before the preview takes focus
+    await this.openPreview(vscode.ViewColumn.Active, false);
+    if (this.state === 'paused') {
+      this.engine.post({ type: 'play', index: this.index });
+      this.setState('playing');
+    } else if (this.state === 'stopped') {
+      this.startAt(cursor ?? 0);
+    }
+  }
+
+  /** "Open Source" on the preview: show the markdown editor where the preview is. */
+  async showSource(): Promise<void> {
+    if (!this.doc) {
+      return;
+    }
+    await vscode.window.showTextDocument(this.doc, {
+      viewColumn: this.preview.viewColumn ?? vscode.ViewColumn.Active,
+      preview: false,
+    });
+  }
+
+  /** Opens the rendered preview (with its floating player), by default beside the editor. */
+  async openPreview(column: vscode.ViewColumn = vscode.ViewColumn.Beside, preserveFocus = false): Promise<void> {
     const active = vscode.window.activeTextEditor?.document;
     if (isMarkdown(active) && active !== this.doc) {
       this.load(active);
@@ -186,7 +224,7 @@ export class ReadAloudController implements vscode.Disposable {
       return;
     }
     if (this.preview.isOpen) {
-      await this.preview.show(this.doc, preserveFocus);
+      await this.preview.show(this.doc, column, preserveFocus);
       return;
     }
     // Hand playback over from the panel to the preview.
@@ -195,7 +233,7 @@ export class ReadAloudController implements vscode.Disposable {
       this.panel.post({ type: 'stop' });
       this.state = 'stopped';
     }
-    await this.preview.show(this.doc, preserveFocus);
+    await this.preview.show(this.doc, column, preserveFocus);
     this.sendLoad(this.preview);
     this.sendRoles();
     if (wasPlaying) {
@@ -394,6 +432,8 @@ export class ReadAloudController implements vscode.Disposable {
   private onPreviewClosed(): void {
     // Speech died with the preview; the panel becomes the engine again.
     this.state = 'stopped';
+    this.loadId++; // ignore any late messages from the closed preview
+    this.sendLoad(this.panel);
     this.sendRoles();
     this.setState('stopped');
   }
@@ -409,7 +449,7 @@ export class ReadAloudController implements vscode.Disposable {
         this.revealedFor.add(key);
         const cfg = vscode.workspace.getConfiguration(CONFIG);
         if (cfg.get<boolean>('autoOpenPreview', false)) {
-          void this.openPreview(true);
+          void this.openPreview(vscode.ViewColumn.Beside, true);
         } else if (cfg.get<boolean>('autoReveal', true)) {
           void this.panel.reveal();
         }
@@ -504,6 +544,7 @@ export class ReadAloudController implements vscode.Disposable {
     const activeIsMd = isMarkdown(vscode.window.activeTextEditor?.document);
     void vscode.commands.executeCommand('setContext', 'mdReadAloud.activeIsMarkdown', activeIsMd);
     void vscode.commands.executeCommand('setContext', 'mdReadAloud.hasDocument', !!this.doc);
+    void vscode.commands.executeCommand('setContext', 'mdReadAloud.previewOpen', this.preview.isOpen);
     void vscode.commands.executeCommand('setContext', 'mdReadAloud.playing', this.state === 'playing');
 
     if (this.state === 'playing') {

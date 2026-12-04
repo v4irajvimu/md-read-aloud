@@ -4,7 +4,7 @@ title: Read Aloud sample
 
 # Markdown Read Aloud
 
-This is a sample document for trying the extension. Press the play button in the **Read Aloud** panel, or use `Cmd+Alt+R`.
+This is a sample document for trying the extension. Click the headphones button in the editor title bar, or use `Cmd+Alt+R`.
 
 ## Features
 
