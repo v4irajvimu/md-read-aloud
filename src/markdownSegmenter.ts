@@ -44,10 +44,8 @@ const FENCE = /^(\s{0,3})(`{3,}|~{3,})\s*([^\s`]*)/;
 const LIST_ITEM = /^(\s*)([-*+]|\d{1,9}[.)])([ \t]+(\[[ xX]\][ \t]+)?|$)/;
 const HEADING = /^\s{0,3}#{1,6}(?:[ \t]+|$)/;
 const SETEXT_UNDERLINE = /^\s{0,3}(=+|-+)\s*$/;
-const THEMATIC_BREAK = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
 const LINK_REF_DEF = /^\s{0,3}\[[^\]]+\]:\s*\S/;
 const INDENTED = /^( {4}|\t)/;
-const TABLE_DELIM = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 const HAS_WORD = /[\p{L}\p{N}]/u;
 
 export function splitLines(src: string): Line[] {
@@ -71,8 +69,18 @@ export function splitLines(src: string): Line[] {
   return lines;
 }
 
+/** `|---|:--:|` — checked without a backtracking regex. */
 function isTableDelimiter(text: string): boolean {
-  return text.includes('|') && text.includes('-') && TABLE_DELIM.test(text);
+  return text.includes('|') && text.includes('-') && /^[\s|:-]+$/.test(text);
+}
+
+/** `---`, `* * *`, `___` — checked without a backtracking regex. */
+function isThematicBreak(text: string): boolean {
+  if (!/^ {0,3}[-*_]/.test(text)) {
+    return false;
+  }
+  const compact = text.replace(/[ \t]/g, '');
+  return compact.length >= 3 && /^(?:-+|\*+|_+)$/.test(compact);
 }
 
 function collectBlocks(src: string, mode: CodeBlockMode): Block[] {
@@ -146,6 +154,19 @@ function collectBlocks(src: string, mode: CodeBlockMode): Block[] {
       continue;
     }
 
+    // <script>/<style> blocks: never spoken
+    const raw = /^\s*<(script|style)\b/i.exec(t);
+    if (raw) {
+      flush();
+      const close = new RegExp(`</${raw[1]}\\s*>`, 'i');
+      let j = i;
+      while (j < lines.length && !close.test(lines[j].text)) {
+        j++;
+      }
+      i = Math.min(j, lines.length - 1);
+      continue;
+    }
+
     // HTML comment
     if (/^\s*<!--/.test(t)) {
       flush();
@@ -184,7 +205,7 @@ function collectBlocks(src: string, mode: CodeBlockMode): Block[] {
       continue;
     }
 
-    if (THEMATIC_BREAK.test(t)) {
+    if (isThematicBreak(t)) {
       flush();
       afterList = false;
       continue;
@@ -348,27 +369,61 @@ const ENTITIES: Record<string, string> = {
   hellip: '…',
 };
 
+/**
+ * Longest fragment cleanMarkdown works on in one go. Its regexes are fine on
+ * sentence-sized input, but some are quadratic in the worst case, so a hostile
+ * document must not be able to hand it megabytes at once.
+ */
+const MAX_CLEAN_CHUNK = 400;
+
+/** Splits `s` into pieces of at most `max` chars, preferring whitespace boundaries. */
+function chunkAtWhitespace(s: string, max: number): string[] {
+  const out: string[] = [];
+  let rest = s;
+  while (rest.length > max) {
+    let cut = rest.lastIndexOf(' ', max);
+    if (cut < max / 2) {
+      cut = max;
+    }
+    out.push(rest.slice(0, cut));
+    rest = rest.slice(cut);
+  }
+  out.push(rest);
+  return out;
+}
+
 /** Strips markdown syntax from a fragment of source, leaving speakable text. */
 export function cleanMarkdown(raw: string): string {
+  if (raw.length > MAX_CLEAN_CHUNK) {
+    return chunkAtWhitespace(raw, MAX_CLEAN_CHUNK)
+      .map((c) => cleanChunk(c))
+      .filter(Boolean)
+      .join(' ');
+  }
+  return cleanChunk(raw);
+}
+
+function cleanChunk(raw: string): string {
   // Protect backslash escapes from the syntax rules below; restored at the end.
   let s = raw.replace(/\\([\\`*_{}[\]()#+\-.!|>~<])/g, (_m, c: string) =>
     String.fromCharCode(ESCAPE_BASE + c.charCodeAt(0)),
   );
   s = s.replace(/<!--[\s\S]*?(-->|$)/g, ' ');
+  s = s.replace(/<(script|style)\b[^>]{0,500}>[\s\S]*?(?:<\/\1\s*>|$)/gi, ' ');
   // Line-leading markers (continuation lines inside quotes / lists)
   s = s.replace(/^[ \t]*(>[ \t]?)+/gm, '');
   s = s.replace(/^[ \t]*([-*+]|\d{1,9}[.)])[ \t]+(\[[ xX]\][ \t]+)?/gm, '');
   s = s.replace(/^[ \t]*#{1,6}[ \t]+/gm, '');
   s = s.replace(/[ \t]+#+[ \t]*$/gm, '');
   // Images and links
-  s = s.replace(/<img\b[^>]*\balt\s*=\s*"([^"]*)"[^>]*>/gi, ' $1 ');
-  s = s.replace(/!\[([^\]]*)\]\((?:[^()]|\([^)]*\))*\)/g, '$1');
-  s = s.replace(/!\[([^\]]*)\]\[[^\]]*\]/g, '$1');
-  s = s.replace(/\[([^\]]+)\]\((?:[^()]|\([^)]*\))*\)/g, '$1');
-  s = s.replace(/\[([^\]]+)\]\[[^\]]*\]/g, '$1');
-  s = s.replace(/\]\((?:[^()]|\([^)]*\))*\)/g, ''); // link tail split across sentences
-  s = s.replace(/<(https?:\/\/[^>\s]+)>/g, 'link');
-  s = s.replace(/\bhttps?:\/\/[^\s<>]*[^\s<>.,;:!?)\]]/g, 'link');
+  s = s.replace(/<img\b[^>]{0,500}>/gi, (tag) => ` ${/\balt\s*=\s*"([^"]{0,300})"/i.exec(tag)?.[1] ?? ''} `);
+  s = s.replace(/!\[([^\]]{0,300})\]\((?:[^()]|\([^()]{0,300}\)){0,500}\)/g, '$1');
+  s = s.replace(/!\[([^\]]{0,300})\]\[[^\]]{0,300}\]/g, '$1');
+  s = s.replace(/\[([^\]]{1,300})\]\((?:[^()]|\([^()]{0,300}\)){0,500}\)/g, '$1');
+  s = s.replace(/\[([^\]]{1,300})\]\[[^\]]{0,300}\]/g, '$1');
+  s = s.replace(/\]\((?:[^()]|\([^()]{0,300}\)){0,500}\)/g, ''); // link tail split across sentences
+  s = s.replace(/<(https?:\/\/[^>\s]{1,2000})>/g, 'link');
+  s = s.replace(/\bhttps?:\/\/[^\s<>]{0,2000}[^\s<>.,;:!?)\]]/g, 'link');
   // HTML tags
   s = s.replace(/<\/?[A-Za-z][^>]*>/g, ' ');
   // Inline code
@@ -402,10 +457,11 @@ const ESCAPE_BASE = 0xe000;
  * sentence splitting, so offsets are unchanged.
  */
 const UNBREAKABLE = [
-  /!?\[[^\]\n]*\]\((?:[^()\s]|\([^)]*\))*\)/g,
-  /(`+)[^`]*?\1/g,
-  /<https?:\/\/[^>\s]+>/g,
-  /\bhttps?:\/\/[^\s<>]*[^\s<>.,;:!?)\]]/g,
+  /!?\[[^\]\n]{0,300}\]\((?:[^()\s]|\([^()\s]{0,300}\)){0,500}\)/g,
+  /(`+)[^`]{0,2000}?\1/g,
+  /<https?:\/\/[^>\s]{1,2000}>/g,
+  /<\/?[A-Za-z][^<>\n]{0,500}>/g, // HTML tags (a URL inside an attribute must not end a sentence)
+  /\bhttps?:\/\/[^\s<>]{0,2000}[^\s<>.,;:!?)\]]/g,
 ];
 
 function maskUnbreakable(s: string): string {
@@ -441,6 +497,29 @@ function trimRange(s: string, a: number, z: number): [number, number] {
   return [a, z];
 }
 
+/**
+ * Longest sentence spoken as one utterance. Longer ones are split at a clause
+ * boundary (", ; : —") or a space: speech engines cut off very long utterances,
+ * and it keeps the cleanup work per piece bounded.
+ */
+const MAX_SPOKEN = 300;
+
+function splitLong(s: string, from: number, to: number): [number, number][] {
+  const parts: [number, number][] = [];
+  while (to - from > MAX_SPOKEN) {
+    const window = s.slice(from, from + MAX_SPOKEN);
+    let cut = Math.max(window.lastIndexOf(', '), window.lastIndexOf('; '), window.lastIndexOf(': '), window.lastIndexOf(' — '));
+    if (cut < MAX_SPOKEN / 3) {
+      cut = window.lastIndexOf(' ');
+    }
+    cut = cut < MAX_SPOKEN / 3 ? MAX_SPOKEN : cut + 1;
+    parts.push([from, from + cut]);
+    from += cut;
+  }
+  parts.push([from, to]);
+  return parts;
+}
+
 export function segment(source: string, opts: SegmentOptions = {}): Segment[] {
   const blocks = collectBlocks(source, opts.codeBlocks ?? 'smart');
   const sentenceSplitter = new Intl.Segmenter(opts.locale, { granularity: 'sentence' });
@@ -464,13 +543,14 @@ export function segment(source: string, opts: SegmentOptions = {}): Segment[] {
     // so flatten them (same length, offsets stay valid).
     const flat = maskUnbreakable(raw.replace(/[\r\n]/g, ' '));
     for (const piece of sentenceSplitter.segment(flat)) {
-      const pieceEnd = piece.index + piece.segment.length;
-      const text = cleanMarkdown(raw.slice(piece.index, pieceEnd));
-      if (!HAS_WORD.test(text)) {
-        continue;
+      for (const [from, to] of splitLong(flat, piece.index, piece.index + piece.segment.length)) {
+        const text = cleanMarkdown(raw.slice(from, to));
+        if (!HAS_WORD.test(text)) {
+          continue;
+        }
+        const [a, z] = trimRange(raw, from, to);
+        out.push({ text, start: b.contentStart + a, end: b.contentStart + z });
       }
-      const [a, z] = trimRange(raw, piece.index, pieceEnd);
-      out.push({ text, start: b.contentStart + a, end: b.contentStart + z });
     }
   }
   return out;

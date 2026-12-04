@@ -28,7 +28,10 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('mdReadAloud.openPreview', () => controller.openPreview()),
   );
 
-  // Used by the integration smoke test.
+  // Test hook for the integration smoke test; not exposed to other extensions in production.
+  if (context.extensionMode === vscode.ExtensionMode.Production) {
+    return undefined;
+  }
   return {
     isPlayerResolved: () => panel.isResolved,
     isPreviewOpen: () => preview.isOpen,

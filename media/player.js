@@ -299,8 +299,8 @@
         render();
         break;
       case 'settings':
-        rate = msg.rate;
-        voiceName = msg.voice;
+        rate = Math.min(2, Math.max(0.5, Number(msg.rate) || 1));
+        voiceName = typeof msg.voice === 'string' ? msg.voice : '';
         rateSel.value = String(rate);
         if (rateSel.value !== String(rate)) {
           rateSel.value = '1';

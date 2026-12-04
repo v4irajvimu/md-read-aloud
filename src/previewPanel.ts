@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { FromWebview, PlayerHost, ToWebview, enqueue } from './protocol';
-import { getNonce, playerMarkup } from './webviewHtml';
+import { FromWebview, PlayerHost, ToWebview, enqueue, isValidMessage } from './protocol';
+import { contentSecurityPolicy, getNonce, playerMarkup } from './webviewHtml';
 
 /**
  * A rendered preview of the loaded markdown document with a floating player in
@@ -114,7 +114,10 @@ export class PreviewPanel implements PlayerHost, vscode.Disposable {
     panel.webview.html = this.getHtml(panel.webview);
 
     this.panelDisposables.push(
-      panel.webview.onDidReceiveMessage((msg: FromWebview) => {
+      panel.webview.onDidReceiveMessage((msg: unknown) => {
+        if (!isValidMessage(msg)) {
+          return;
+        }
         if (msg.type === 'ready') {
           this.ready = true;
           this._onMessage.fire(msg);
@@ -145,21 +148,26 @@ export class PreviewPanel implements PlayerHost, vscode.Disposable {
     );
   }
 
+  /** The folder the preview may load images from, and open linked files in. */
+  private contentRoot(doc: vscode.TextDocument): vscode.Uri {
+    return vscode.workspace.getWorkspaceFolder(doc.uri)?.uri ?? vscode.Uri.joinPath(doc.uri, '..');
+  }
+
   private webviewOptions(doc: vscode.TextDocument): vscode.WebviewOptions {
-    const roots = [vscode.Uri.joinPath(this.extensionUri, 'media')];
-    for (const f of vscode.workspace.workspaceFolders ?? []) {
-      roots.push(f.uri);
-    }
-    if (doc.uri.scheme === 'file') {
-      roots.push(vscode.Uri.joinPath(doc.uri, '..'));
-    }
-    return { enableScripts: true, localResourceRoots: roots };
+    return {
+      enableScripts: true,
+      enableCommandUris: false,
+      localResourceRoots: [
+        vscode.Uri.joinPath(this.extensionUri, 'media'),
+        this.contentRoot(doc),
+      ],
+    };
   }
 
   /** Rewrites relative image sources so the webview can load them. */
   private resolveResources(html: string, doc: vscode.TextDocument, webview: vscode.Webview): string {
     const docDir = vscode.Uri.joinPath(doc.uri, '..');
-    const root = vscode.workspace.getWorkspaceFolder(doc.uri)?.uri ?? docDir;
+    const root = this.contentRoot(doc);
     return html.replace(/(<(?:img|source|video|audio)\b[^>]*?\ssrc=")([^"]*)(")/gi, (m, pre: string, src: string, post: string) => {
       if (!src || /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(src)) {
         return m; // absolute URL (https:, data:, …)
@@ -175,18 +183,36 @@ export class PreviewPanel implements PlayerHost, vscode.Disposable {
   }
 
   private async openLink(href: string): Promise<void> {
-    if (/^(https?|mailto):/i.test(href)) {
-      await vscode.env.openExternal(vscode.Uri.parse(href));
+    if (!this.doc) {
       return;
     }
-    if (!this.doc || /^[a-z][a-z0-9+.-]*:/i.test(href)) {
+    if (/^https?:\/\/[^\s]+$/i.test(href) || /^mailto:[^\s]+$/i.test(href)) {
+      // VS Code asks the user before opening links to domains they haven't trusted.
+      await vscode.env.openExternal(vscode.Uri.parse(href, true));
       return;
     }
-    const [file] = href.split('#');
+    if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('//')) {
+      return; // command:, file:, vscode:, javascript: … are never followed
+    }
+    let file: string;
+    try {
+      file = decodeURIComponent(href.split(/[?#]/)[0]);
+    } catch {
+      return;
+    }
+    if (!file) {
+      return;
+    }
+    const root = this.contentRoot(this.doc);
     const target = file.startsWith('/')
-      ? vscode.Uri.joinPath(vscode.workspace.getWorkspaceFolder(this.doc.uri)?.uri ?? this.doc.uri, decodeURIComponent(file))
-      : vscode.Uri.joinPath(this.doc.uri, '..', decodeURIComponent(file));
-    await vscode.commands.executeCommand('vscode.open', target, { viewColumn: vscode.ViewColumn.One });
+      ? vscode.Uri.joinPath(root, file)
+      : vscode.Uri.joinPath(this.doc.uri, '..', file);
+    // Only open files inside the document's workspace folder (no ../../ escapes).
+    const rootPath = root.path.endsWith('/') ? root.path : `${root.path}/`;
+    if (target.scheme !== root.scheme || target.authority !== root.authority || !target.path.startsWith(rootPath)) {
+      return;
+    }
+    await vscode.commands.executeCommand('vscode.open', target, { viewColumn: this.panel?.viewColumn });
   }
 
   private getHtml(webview: vscode.Webview): string {
@@ -197,7 +223,11 @@ export class PreviewPanel implements PlayerHost, vscode.Disposable {
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} https: data:; media-src ${webview.cspSource} https:; style-src ${webview.cspSource} 'unsafe-inline'; font-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
+  <meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy(
+    webview.cspSource,
+    nonce,
+    `img-src ${webview.cspSource} https: data:; media-src ${webview.cspSource} https:; font-src ${webview.cspSource}`,
+  )}">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link href="${uri('player.css')}" rel="stylesheet">
   <link href="${uri('preview.css')}" rel="stylesheet">

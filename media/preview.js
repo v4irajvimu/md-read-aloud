@@ -27,13 +27,72 @@
     window.__readAloud?.post(msg);
   };
 
+  // ------------------------------------------------------------- sanitizing
+
+  // Markdown can contain raw HTML from untrusted files. The page's CSP already blocks
+  // scripts; this removes everything else that could act, navigate, submit, restyle
+  // or clobber our globals, so the preview only ever shows content.
+  const BLOCKED_TAGS = new Set([
+    'script', 'style', 'link', 'meta', 'base', 'noscript', 'template', 'slot', 'portal',
+    'iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'param',
+    'form', 'button', 'textarea', 'select', 'option', 'datalist', 'output', 'dialog',
+    'animate', 'animatemotion', 'animatetransform', 'set', 'foreignobject', 'handler', 'listener',
+  ]);
+  const URL_ATTRS = new Set(['href', 'src', 'xlink:href', 'poster', 'background', 'cite', 'longdesc', 'data', 'action', 'formaction']);
+  const DROP_ATTRS = new Set(['style', 'srcset', 'ping', 'name', 'form', 'formaction', 'action', 'autofocus', 'contenteditable', 'popover', 'is', 'nonce']);
+  const RESERVED_IDS = new Set([
+    'content', 'floating', 'ra-overlay', 'play', 'prev', 'next', 'progress', 'rate', 'voice', 'more', 'now', 'notice', 'track-fill',
+  ]);
+  const SAFE_DATA_IMAGE = /^data:image\/(?:png|gif|jpe?g|webp|avif|bmp);/;
+
+  function sanitize(/** @type {string} */ html) {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html; // template content is inert: nothing loads or runs here
+    /** @type {Element[]} */
+    const remove = [];
+    const walker = document.createTreeWalker(tpl.content, NodeFilter.SHOW_ELEMENT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const el = /** @type {Element} */ (n);
+      const tag = el.localName.toLowerCase();
+      if (BLOCKED_TAGS.has(tag) || (tag === 'input' && (el.getAttribute('type') || '').toLowerCase() !== 'checkbox')) {
+        remove.push(el);
+        continue;
+      }
+      for (const attr of [...el.attributes]) {
+        const name = attr.name.toLowerCase();
+        // eslint-disable-next-line no-control-regex
+        const value = attr.value.replace(/[\u0000-\u0020\u007f-\u009f]/g, '').toLowerCase();
+        if (name.startsWith('on') || DROP_ATTRS.has(name)) {
+          el.removeAttribute(attr.name);
+        } else if (name === 'id' && RESERVED_IDS.has(value)) {
+          el.removeAttribute(attr.name);
+        } else if (URL_ATTRS.has(name) && /^[a-z][a-z0-9+.-]*:/.test(value)) {
+          const allowed =
+            /^(https?|mailto|vscode-webview-resource|vscode-resource):/.test(value) ||
+            value.startsWith('https://file+.vscode-resource.') ||
+            (tag === 'img' && name === 'src' && SAFE_DATA_IMAGE.test(value));
+          if (!allowed) {
+            el.removeAttribute(attr.name);
+          }
+        }
+      }
+      if (tag === 'input') {
+        el.setAttribute('disabled', ''); // task-list checkboxes are display-only
+      }
+    }
+    for (const el of remove) {
+      el.remove();
+    }
+    return tpl.content;
+  }
+
   // ------------------------------------------------------------- messages
 
   window.addEventListener('message', (event) => {
     const msg = event.data;
     switch (msg.type) {
       case 'html':
-        content.innerHTML = msg.html;
+        content.replaceChildren(sanitize(String(msg.html)));
         applyHighlight(false);
         break;
       case 'load':
@@ -45,7 +104,7 @@
       case 'clear':
         texts = [];
         lines = [];
-        content.innerHTML = '';
+        content.replaceChildren();
         clearHighlight();
         break;
     }
@@ -258,7 +317,8 @@
     if (!a) {
       return;
     }
-    const href = a.getAttribute('data-href') || a.getAttribute('href') || '';
+    // Follow the link's real href (what was written in the markdown), not a data-* copy.
+    const href = a.getAttribute('href') || '';
     e.preventDefault();
     if (href.startsWith('#')) {
       const target = document.getElementById(decodeURIComponent(href.slice(1)));

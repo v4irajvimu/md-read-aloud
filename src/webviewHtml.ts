@@ -1,10 +1,28 @@
+import { randomBytes } from 'crypto';
+
+/** Per-load script nonce (cryptographically random). */
 export function getNonce(): string {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-  let s = '';
-  for (let i = 0; i < 32; i++) {
-    s += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return s;
+  return randomBytes(24).toString('hex');
+}
+
+/**
+ * Content Security Policy for our webviews: nothing but our own nonce'd scripts
+ * and stylesheets runs, no inline styles or scripts, no frames, forms, plugins
+ * or <base> rewriting. `extra` adds sources such as images for the preview.
+ */
+export function contentSecurityPolicy(cspSource: string, nonce: string, extra = ''): string {
+  return [
+    "default-src 'none'",
+    `style-src ${cspSource}`,
+    `script-src 'nonce-${nonce}'`,
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-src 'none'",
+    "object-src 'none'",
+    extra,
+  ]
+    .filter(Boolean)
+    .join('; ');
 }
 
 /** Player controls shared by the panel and the preview. Element ids are used by media/player.js. */

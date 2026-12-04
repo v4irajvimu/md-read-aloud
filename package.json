@@ -35,6 +35,13 @@
     "onStartupFinished"
   ],
   "main": "./out/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true,
+      "description": "Only reads and renders markdown. It never runs workspace code, and the preview is sandboxed (strict CSP, sanitized HTML)."
+    },
+    "virtualWorkspaces": true
+  },
   "contributes": {
     "viewsContainers": {
       "panel": [
@@ -238,7 +245,10 @@
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/vscode": "^1.90.0",
-    "@vscode/vsce": "^3.0.0",
+    "@vscode/vsce": "^4.1.1",
     "typescript": "^5.4.0"
+  },
+  "overrides": {
+    "minimatch": "^11.0.10"
   }
 }

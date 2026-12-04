@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
-import { FromWebview, PlayerHost, ToWebview, enqueue } from './protocol';
-import { getNonce, playerMarkup } from './webviewHtml';
+import { FromWebview, PlayerHost, ToWebview, enqueue, isValidMessage } from './protocol';
+import { contentSecurityPolicy, getNonce, playerMarkup } from './webviewHtml';
 
 /** The player in the bottom panel ("Read Aloud" view). */
 export class PlayerViewProvider implements vscode.WebviewViewProvider, PlayerHost, vscode.Disposable {
@@ -36,7 +36,10 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider, PlayerHos
     webviewView.webview.html = this.getHtml(webviewView.webview, mediaRoot);
 
     this.disposables.push(
-      webviewView.webview.onDidReceiveMessage((msg: FromWebview) => {
+      webviewView.webview.onDidReceiveMessage((msg: unknown) => {
+        if (!isValidMessage(msg)) {
+          return;
+        }
         if (msg.type === 'ready') {
           this.ready = true;
           this._onMessage.fire(msg);
@@ -94,7 +97,7 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider, PlayerHos
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
+  <meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy(webview.cspSource, nonce)}">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link href="${styleUri}" rel="stylesheet">
   <title>Read Aloud</title>

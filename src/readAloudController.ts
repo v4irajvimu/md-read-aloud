@@ -375,7 +375,7 @@ export class ReadAloudController implements vscode.Disposable {
         }
         break;
       case 'position':
-        if (host !== this.engine || m.loadId !== this.loadId) {
+        if (host !== this.engine || m.loadId !== this.loadId || m.index >= this.segments.length) {
           return;
         }
         this.index = m.index;
@@ -385,7 +385,7 @@ export class ReadAloudController implements vscode.Disposable {
         this.updateUi();
         break;
       case 'state':
-        if (host !== this.engine || m.loadId !== this.loadId) {
+        if (host !== this.engine || m.loadId !== this.loadId || m.index >= Math.max(this.segments.length, 1)) {
           return;
         }
         this.index = m.index;
@@ -402,7 +402,7 @@ export class ReadAloudController implements vscode.Disposable {
         void this.saveSpeechSettings(m.rate, m.voice);
         break;
       case 'error':
-        void vscode.window.showWarningMessage(`Read Aloud: ${m.message}`);
+        void vscode.window.showWarningMessage(`Read Aloud: ${m.message.slice(0, 200)}`);
         break;
     }
   }

@@ -138,3 +138,43 @@ test('segmentIndexAt', () => {
 test('cleanMarkdown handles escapes', () => {
   assert.equal(cleanMarkdown('1\\. not a list \\*star\\*'), '1. not a list *star*');
 });
+
+test('very long sentences are split into speakable pieces with exact ranges', () => {
+  const sentence = Array.from({ length: 120 }, (_, i) => `word${i}`).join(' ') + '.';
+  const segs = segment(sentence);
+  assert.ok(segs.length > 1);
+  for (const s of segs) {
+    assert.ok(s.end - s.start <= 300);
+    assert.equal(s.text, sentence.slice(s.start, s.end));
+  }
+  assert.equal(segs.map((s) => s.text).join(' '), sentence);
+});
+
+test('hostile input cannot stall the extension host (ReDoS regression)', () => {
+  const N = 20000;
+  const hostile = [
+    '<img alt="'.repeat(N),
+    '[a]('.repeat(N),
+    '![a]('.repeat(N),
+    '__a '.repeat(N),
+    '**a '.repeat(N),
+    '['.repeat(N) + 'a',
+    '<a '.repeat(N),
+    'https://'.repeat(N),
+    '|' + 'a|'.repeat(N) + '\n|-|-|\n',
+    '- - '.repeat(N) + 'x',
+    '|' + '-|'.repeat(N) + 'x',
+  ];
+  for (const src of hostile) {
+    const t = Date.now();
+    segment(src);
+    const ms = Date.now() - t;
+    assert.ok(ms < 1500, `${JSON.stringify(src.slice(0, 12))}… took ${ms} ms`);
+  }
+});
+
+test('script and style contents are never spoken; tags do not split sentences', () => {
+  const src = 'Intro.\n\n<script>alert("x"). evil()</script>\n<style>\n.a { color: red }\n</style>\n\nSee <a href="https://x.y/a.b">this</a> now. Done.';
+  assert.deepEqual(texts(src), ['Intro.', 'See this now.', 'Done.']);
+  assert.deepEqual(texts('Inline <script>bad()</script> text.'), ['Inline text.']);
+});

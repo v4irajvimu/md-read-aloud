@@ -66,3 +66,45 @@ export function enqueue(queue: ToWebview[], msg: ToWebview): void {
       break;
   }
 }
+
+const STATES = new Set(['stopped', 'playing', 'paused']);
+const COMMANDS = new Set(['playPause', 'next', 'previous', 'stop']);
+const isIndex = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < 1e7;
+
+/**
+ * Messages from webviews are treated as untrusted input: anything malformed or
+ * out of range is dropped before the extension acts on it.
+ */
+export function isValidMessage(m: unknown): m is FromWebview {
+  if (!m || typeof m !== 'object') {
+    return false;
+  }
+  const msg = m as Record<string, unknown>;
+  switch (msg.type) {
+    case 'ready':
+      return true;
+    case 'position':
+      return isIndex(msg.loadId) && isIndex(msg.index);
+    case 'state':
+      return isIndex(msg.loadId) && isIndex(msg.index) && STATES.has(msg.state as string);
+    case 'command':
+      return COMMANDS.has(msg.command as string);
+    case 'playFromLine':
+      return isIndex(msg.line);
+    case 'openLink':
+      return typeof msg.href === 'string' && msg.href.length > 0 && msg.href.length <= 2048;
+    case 'settings':
+      return (
+        typeof msg.rate === 'number' &&
+        Number.isFinite(msg.rate) &&
+        msg.rate >= 0.5 &&
+        msg.rate <= 2 &&
+        typeof msg.voice === 'string' &&
+        msg.voice.length <= 200
+      );
+    case 'error':
+      return typeof msg.message === 'string';
+    default:
+      return false;
+  }
+}

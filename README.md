@@ -44,6 +44,10 @@ There is also a **Read Aloud** item in the status bar.
 - **macOS / Windows**: works out of the box with the system voices.
 - **Linux**: install `speech-dispatcher` and a synthesizer such as `espeak-ng`, then restart VS Code. If no voices are found, the player shows a notice.
 
+## Privacy & security
+
+Everything runs locally: there is no telemetry, no network access, and no code execution. The preview is sandboxed and sanitizes any HTML in your markdown. See [SECURITY.md](SECURITY.md) for details and how to report a vulnerability.
+
 ## Development
 
 ```bash
