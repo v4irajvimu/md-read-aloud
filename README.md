@@ -7,6 +7,7 @@ Speech comes from the speech engine built into VS Code (the Web Speech API in Ch
 ## Features
 
 - **Player panel**: stop, previous sentence, play/pause, next sentence, a speed setting (0.5×–2×) and a voice picker.
+- **Preview with a floating player**: click the preview button in the editor title bar (or press `Cmd+Alt+V` / `Ctrl+Alt+V`) to open a rendered preview beside the editor, with a compact player in its top-right corner. The sentence being read is highlighted in both the preview and the editor. Double-click a paragraph in the preview to start reading from there.
 - **Starts at your cursor**: playback begins at the sentence under the cursor.
 - **Follow along**: the current sentence is highlighted, and the editor scrolls to keep it visible.
 - **Understands markdown**: markdown syntax isn't read out. Link text, image alt text, list items and table rows are read; front matter and HTML comments are skipped. Code blocks are announced ("python code block").
@@ -20,6 +21,7 @@ Speech comes from the speech engine built into VS Code (the Web Speech API in Ch
 | Read Aloud: Next Sentence | `Cmd+Alt+]` | `Ctrl+Alt+]` |
 | Read Aloud: Previous Sentence | `Cmd+Alt+[` | `Ctrl+Alt+[` |
 | Read Aloud: Stop | `Cmd+Alt+.` | `Ctrl+Alt+.` |
+| Read Aloud: Open Preview with Player | `Cmd+Alt+V` | `Ctrl+Alt+V` |
 | Read Aloud: Read From Cursor | editor context menu | editor context menu |
 
 There is also a play button in the editor title bar and a **Read Aloud** item in the status bar.
@@ -28,7 +30,8 @@ There is also a play button in the editor title bar and a **Read Aloud** item in
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `mdReadAloud.autoReveal` | `true` | Open the player when a markdown file is opened. |
+| `mdReadAloud.autoReveal` | `true` | Open the player panel when a markdown file is opened. |
+| `mdReadAloud.autoOpenPreview` | `false` | Open the preview (with its floating player) instead when a markdown file is opened. |
 | `mdReadAloud.rate` | `1` | Speech rate (0.5–2). |
 | `mdReadAloud.voice` | `""` | Voice name. Empty means the system default. |
 | `mdReadAloud.readCodeBlocks` | `announce` | `skip`, `announce` or `read`. |

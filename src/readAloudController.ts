@@ -1,7 +1,9 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { CodeBlockMode, Segment, segment, segmentIndexAt } from './markdownSegmenter';
-import { FromWebview, PlaybackState, PlayerViewProvider } from './playerViewProvider';
+import { FromWebview, PlaybackState, PlayerCommand, PlayerHost, ToWebview } from './protocol';
+import { PlayerViewProvider } from './playerViewProvider';
+import { PreviewPanel } from './previewPanel';
 
 const CONFIG = 'mdReadAloud';
 const REPARSE_DELAY_MS = 400;
@@ -25,13 +27,14 @@ const MARKDOWN_LANGUAGES = new Set([
 ]);
 const MARKDOWN_EXTENSIONS = /\.(md|markdown|mdown|mkd|mkdn|mdwn|mdx|mdc|qmd|rmd)$/i;
 
-function isMarkdown(doc: vscode.TextDocument | undefined): doc is vscode.TextDocument {
+export function isMarkdown(doc: vscode.TextDocument | undefined): doc is vscode.TextDocument {
   return !!doc && (MARKDOWN_LANGUAGES.has(doc.languageId) || MARKDOWN_EXTENSIONS.test(doc.uri.path));
 }
 
 /**
  * Owns the reading session: which document is loaded, its sentences, the current
- * sentence and playback state. Speech itself happens in the webview player.
+ * sentence and playback state. Speech happens in a webview: the preview while it
+ * is open, otherwise the bottom panel. The other webview mirrors the state.
  */
 export class ReadAloudController implements vscode.Disposable {
   private doc: vscode.TextDocument | undefined;
@@ -47,9 +50,15 @@ export class ReadAloudController implements vscode.Disposable {
   private readonly statusBar: vscode.StatusBarItem;
   private readonly disposables: vscode.Disposable[] = [];
 
-  constructor(private readonly player: PlayerViewProvider) {
+  constructor(
+    private readonly panel: PlayerViewProvider,
+    private readonly preview: PreviewPanel,
+  ) {
     this.decoration = vscode.window.createTextEditorDecorationType({
-      backgroundColor: new vscode.ThemeColor('editor.findMatchHighlightBackground'),
+      backgroundColor: new vscode.ThemeColor('editor.findMatchBackground'),
+      borderColor: new vscode.ThemeColor('editor.findMatchBorder'),
+      borderStyle: 'solid',
+      borderWidth: '1px',
       borderRadius: '2px',
       overviewRulerColor: new vscode.ThemeColor('editorOverviewRuler.findMatchForeground'),
       overviewRulerLane: vscode.OverviewRulerLane.Center,
@@ -62,13 +71,19 @@ export class ReadAloudController implements vscode.Disposable {
     this.disposables.push(
       this.decoration,
       this.statusBar,
-      player.onMessage((m) => this.onWebviewMessage(m)),
-      player.onDidDispose(() => this.setState('stopped')),
+      panel.onMessage((m) => this.onWebviewMessage(m, panel)),
+      preview.onMessage((m) => this.onWebviewMessage(m, preview)),
+      panel.onDidDispose(() => {
+        if (this.engine === panel) {
+          this.setState('stopped');
+        }
+      }),
+      preview.onDidClose(() => this.onPreviewClosed()),
       vscode.window.onDidChangeActiveTextEditor((ed) => this.onActiveEditorChanged(ed)),
       vscode.window.onDidChangeVisibleTextEditors(() => this.applyHighlight()),
       vscode.workspace.onDidChangeTextDocument((e) => this.onDocumentChanged(e)),
       vscode.workspace.onDidCloseTextDocument((d) => {
-        if (d === this.doc) {
+        if (d === this.doc && !this.previewShowsDoc()) {
           this.unload();
         }
       }),
@@ -79,6 +94,43 @@ export class ReadAloudController implements vscode.Disposable {
     this.onActiveEditorChanged(vscode.window.activeTextEditor);
   }
 
+  // ---------------------------------------------------------------- hosts
+
+  /** The webview that speaks. */
+  private get engine(): PlayerHost {
+    return this.preview.isOpen ? this.preview : this.panel;
+  }
+
+  private get hosts(): PlayerHost[] {
+    return this.preview.isOpen ? [this.panel, this.preview] : [this.panel];
+  }
+
+  private broadcast(msg: ToWebview): void {
+    for (const h of this.hosts) {
+      h.post(msg);
+    }
+  }
+
+  /** Tells every host whether it speaks, and syncs the remotes' display. */
+  private sendRoles(): void {
+    for (const h of this.hosts) {
+      h.post({ type: 'role', engine: h === this.engine });
+    }
+    this.sendMirror();
+  }
+
+  private sendMirror(): void {
+    for (const h of this.hosts) {
+      if (h !== this.engine) {
+        h.post({ type: 'mirror', state: this.state, index: this.index });
+      }
+    }
+  }
+
+  private previewShowsDoc(): boolean {
+    return this.preview.isOpen && !!this.doc && this.preview.document === this.doc;
+  }
+
   // ---------------------------------------------------------------- commands
 
   async playPause(): Promise<void> {
@@ -86,10 +138,10 @@ export class ReadAloudController implements vscode.Disposable {
       return;
     }
     if (this.state === 'playing') {
-      this.player.post({ type: 'pause' });
+      this.engine.post({ type: 'pause' });
       this.setState('paused');
     } else if (this.state === 'paused') {
-      this.player.post({ type: 'play', index: this.index });
+      this.engine.post({ type: 'play', index: this.index });
       this.setState('playing');
     } else {
       this.startAt(this.cursorIndex() ?? 0);
@@ -105,13 +157,13 @@ export class ReadAloudController implements vscode.Disposable {
 
   next(): void {
     if (this.doc) {
-      this.player.post({ type: 'next' });
+      this.engine.post({ type: 'next' });
     }
   }
 
   previous(): void {
     if (this.doc) {
-      this.player.post({ type: 'prev' });
+      this.engine.post({ type: 'prev' });
     }
   }
 
@@ -119,13 +171,43 @@ export class ReadAloudController implements vscode.Disposable {
     if (!this.doc) {
       return;
     }
-    this.player.post({ type: 'stop' });
+    this.engine.post({ type: 'stop' });
     this.setState('stopped');
+  }
+
+  /** Opens the rendered preview (with its floating player) beside the editor. */
+  async openPreview(preserveFocus = false): Promise<void> {
+    const active = vscode.window.activeTextEditor?.document;
+    if (isMarkdown(active) && active !== this.doc) {
+      this.load(active);
+    }
+    if (!this.doc) {
+      void vscode.window.showInformationMessage('Open a markdown file to preview it.');
+      return;
+    }
+    if (this.preview.isOpen) {
+      await this.preview.show(this.doc, preserveFocus);
+      return;
+    }
+    // Hand playback over from the panel to the preview.
+    const wasPlaying = this.state === 'playing';
+    if (this.state !== 'stopped') {
+      this.panel.post({ type: 'stop' });
+      this.state = 'stopped';
+    }
+    await this.preview.show(this.doc, preserveFocus);
+    this.sendLoad(this.preview);
+    this.sendRoles();
+    if (wasPlaying) {
+      this.startAt(this.index);
+    } else {
+      this.updateUi();
+    }
   }
 
   // ---------------------------------------------------------------- loading
 
-  /** Makes sure the active markdown document is loaded and the player exists. */
+  /** Makes sure the active markdown document is loaded and the engine exists. */
   private async prepare(): Promise<boolean> {
     const active = vscode.window.activeTextEditor?.document;
     if (isMarkdown(active) && active !== this.doc) {
@@ -139,44 +221,54 @@ export class ReadAloudController implements vscode.Disposable {
       void vscode.window.showInformationMessage('There is nothing to read in this file.');
       return false;
     }
-    if (!this.player.isResolved) {
+    if (this.engine === this.panel && !this.panel.isResolved) {
       // Speech runs in the webview, so it has to exist before we can play.
-      await this.player.reveal();
+      await this.panel.reveal();
     }
     return true;
   }
 
   private startAt(index: number): void {
     const i = Math.max(0, Math.min(index, this.segments.length - 1));
-    this.player.post({ type: 'play', index: i });
+    this.engine.post({ type: 'play', index: i });
     this.index = i;
     this.setState('playing');
   }
 
   private load(doc: vscode.TextDocument): void {
     if (this.doc && this.state !== 'stopped') {
-      this.player.post({ type: 'stop' });
+      this.engine.post({ type: 'stop' });
     }
-    this.player.clearQueue();
+    for (const h of this.hosts) {
+      h.clearQueue();
+    }
     this.doc = doc;
     this.segments = segment(doc.getText(), { codeBlocks: this.codeBlockMode() });
     this.index = 0;
     this.anchor = undefined;
     this.state = 'stopped';
     this.loadId++;
-    this.sendLoad();
+    for (const h of this.hosts) {
+      this.sendLoad(h);
+    }
+    if (this.preview.isOpen) {
+      void this.preview.render(doc); // the preview follows the loaded document
+    }
+    this.sendMirror();
     this.applyHighlight();
     this.updateUi();
   }
 
-  private sendLoad(): void {
+  private sendLoad(host: PlayerHost): void {
     if (!this.doc) {
+      host.post({ type: 'clear' });
       return;
     }
-    this.player.post({
+    host.post({
       type: 'load',
       loadId: this.loadId,
       texts: this.segments.map((s) => s.text),
+      lines: this.segmentLines(),
       index: this.index,
       title: path.basename(this.doc.uri.path),
     });
@@ -186,8 +278,8 @@ export class ReadAloudController implements vscode.Disposable {
     if (!this.doc) {
       return;
     }
-    this.player.post({ type: 'stop' });
-    this.player.post({ type: 'clear' });
+    this.engine.post({ type: 'stop' });
+    this.broadcast({ type: 'clear' });
     this.doc = undefined;
     this.segments = [];
     this.index = 0;
@@ -209,34 +301,53 @@ export class ReadAloudController implements vscode.Disposable {
       this.index = Math.min(this.index, this.segments.length - 1);
     }
     this.anchor = this.segments[this.index]?.start;
-    // The player swaps its queue without interrupting the sentence being spoken.
-    this.player.post({ type: 'update', texts: this.segments.map((s) => s.text), index: this.index });
+    // The engine swaps its queue without interrupting the sentence being spoken.
+    this.broadcast({
+      type: 'update',
+      texts: this.segments.map((s) => s.text),
+      lines: this.segmentLines(),
+      index: this.index,
+    });
+    if (this.previewShowsDoc()) {
+      void this.preview.render(this.doc);
+    }
     this.applyHighlight();
+  }
+
+  private segmentLines(): number[] {
+    const doc = this.doc;
+    return doc ? this.segments.map((s) => doc.positionAt(s.start).line) : [];
   }
 
   // ---------------------------------------------------------------- events
 
-  private onWebviewMessage(m: FromWebview): void {
+  private onWebviewMessage(m: FromWebview, host: PlayerHost): void {
     switch (m.type) {
       case 'ready':
-        this.player.post({ type: 'settings', ...this.speechSettings() });
+        // A webview (re)loaded: give it the full picture.
+        host.post({ type: 'settings', ...this.speechSettings() });
         if (!this.doc && isMarkdown(vscode.window.activeTextEditor?.document)) {
           this.load(vscode.window.activeTextEditor!.document);
         } else {
-          this.sendLoad();
+          this.sendLoad(host);
+        }
+        host.post({ type: 'role', engine: host === this.engine });
+        if (host !== this.engine) {
+          host.post({ type: 'mirror', state: this.state, index: this.index });
         }
         break;
       case 'position':
-        if (m.loadId !== this.loadId) {
+        if (host !== this.engine || m.loadId !== this.loadId) {
           return;
         }
         this.index = m.index;
         this.anchor = this.segments[m.index]?.start;
         this.applyHighlight(true);
+        this.sendMirror();
         this.updateUi();
         break;
       case 'state':
-        if (m.loadId !== this.loadId) {
+        if (host !== this.engine || m.loadId !== this.loadId) {
           return;
         }
         this.index = m.index;
@@ -245,6 +356,9 @@ export class ReadAloudController implements vscode.Disposable {
         break;
       case 'command':
         void this.runPlayerCommand(m.command);
+        break;
+      case 'playFromLine':
+        void this.playFromLine(m.line);
         break;
       case 'settings':
         void this.saveSpeechSettings(m.rate, m.voice);
@@ -255,7 +369,7 @@ export class ReadAloudController implements vscode.Disposable {
     }
   }
 
-  private async runPlayerCommand(cmd: 'playPause' | 'next' | 'previous' | 'stop'): Promise<void> {
+  private async runPlayerCommand(cmd: PlayerCommand): Promise<void> {
     switch (cmd) {
       case 'playPause':
         return this.playPause();
@@ -268,6 +382,22 @@ export class ReadAloudController implements vscode.Disposable {
     }
   }
 
+  /** Double-click in the preview: read from that block. */
+  private async playFromLine(line: number): Promise<void> {
+    if (!this.doc || this.segments.length === 0) {
+      return;
+    }
+    const pos = new vscode.Position(Math.min(line, this.doc.lineCount - 1), 0);
+    this.startAt(segmentIndexAt(this.segments, this.doc.offsetAt(pos)));
+  }
+
+  private onPreviewClosed(): void {
+    // Speech died with the preview; the panel becomes the engine again.
+    this.state = 'stopped';
+    this.sendRoles();
+    this.setState('stopped');
+  }
+
   private onActiveEditorChanged(ed: vscode.TextEditor | undefined): void {
     const doc = ed?.document;
     if (isMarkdown(doc)) {
@@ -275,9 +405,14 @@ export class ReadAloudController implements vscode.Disposable {
         this.load(doc);
       }
       const key = doc.uri.toString();
-      if (!this.revealedFor.has(key) && vscode.workspace.getConfiguration(CONFIG).get<boolean>('autoReveal', true)) {
+      if (!this.revealedFor.has(key)) {
         this.revealedFor.add(key);
-        void this.player.reveal();
+        const cfg = vscode.workspace.getConfiguration(CONFIG);
+        if (cfg.get<boolean>('autoOpenPreview', false)) {
+          void this.openPreview(true);
+        } else if (cfg.get<boolean>('autoReveal', true)) {
+          void this.panel.reveal();
+        }
       }
     }
     this.applyHighlight();
@@ -304,8 +439,8 @@ export class ReadAloudController implements vscode.Disposable {
   }
 
   private onTabsChanged(): void {
-    if (!this.doc) {
-      return;
+    if (!this.doc || this.previewShowsDoc()) {
+      return; // an open preview keeps its document loaded
     }
     const uri = this.doc.uri.toString();
     const stillOpen = vscode.window.tabGroups.all.some((g) =>
@@ -322,7 +457,7 @@ export class ReadAloudController implements vscode.Disposable {
 
   private onConfigChanged(e: vscode.ConfigurationChangeEvent): void {
     if (e.affectsConfiguration(`${CONFIG}.rate`) || e.affectsConfiguration(`${CONFIG}.voice`)) {
-      this.player.post({ type: 'settings', ...this.speechSettings() });
+      this.broadcast({ type: 'settings', ...this.speechSettings() });
     }
     if (e.affectsConfiguration(`${CONFIG}.readCodeBlocks`)) {
       this.reparse();
@@ -343,6 +478,7 @@ export class ReadAloudController implements vscode.Disposable {
   private setState(state: PlaybackState): void {
     this.state = state;
     this.applyHighlight();
+    this.sendMirror();
     this.updateUi();
   }
 
@@ -407,8 +543,20 @@ export class ReadAloudController implements vscode.Disposable {
   }
 
   /** Snapshot for the integration smoke test. */
-  snapshot(): { state: PlaybackState; index: number; total: number; file: string | undefined } {
-    return { state: this.state, index: this.index, total: this.segments.length, file: this.doc?.uri.path };
+  snapshot(): {
+    state: PlaybackState;
+    index: number;
+    total: number;
+    file: string | undefined;
+    engine: 'panel' | 'preview';
+  } {
+    return {
+      state: this.state,
+      index: this.index,
+      total: this.segments.length,
+      file: this.doc?.uri.path,
+      engine: this.engine.kind,
+    };
   }
 
   dispose(): void {

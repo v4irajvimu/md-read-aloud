@@ -139,3 +139,8 @@ body[data-state='playing'] .now {
   background: var(--vscode-inputValidation-warningBackground);
   color: var(--vscode-foreground);
 }
+
+/* The "more" toggle is only used by the floating player in the preview. */
+.panel .more-btn {
+  display: none;
+}

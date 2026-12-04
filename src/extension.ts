@@ -1,18 +1,21 @@
 import * as vscode from 'vscode';
 import { PlayerViewProvider } from './playerViewProvider';
+import { PreviewPanel } from './previewPanel';
 import { ReadAloudController } from './readAloudController';
 
 export function activate(context: vscode.ExtensionContext) {
-  const player = new PlayerViewProvider(context.extensionUri);
+  const panel = new PlayerViewProvider(context.extensionUri);
+  const preview = new PreviewPanel(context.extensionUri);
   context.subscriptions.push(
-    player,
-    vscode.window.registerWebviewViewProvider(PlayerViewProvider.viewId, player, {
+    panel,
+    preview,
+    vscode.window.registerWebviewViewProvider(PlayerViewProvider.viewId, panel, {
       // Keep the speech engine alive when the panel is hidden or another panel tab is shown.
       webviewOptions: { retainContextWhenHidden: true },
     }),
   );
 
-  const controller = new ReadAloudController(player);
+  const controller = new ReadAloudController(panel, preview);
   context.subscriptions.push(
     controller,
     vscode.commands.registerCommand('mdReadAloud.playPause', () => controller.playPause()),
@@ -20,10 +23,15 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('mdReadAloud.next', () => controller.next()),
     vscode.commands.registerCommand('mdReadAloud.previous', () => controller.previous()),
     vscode.commands.registerCommand('mdReadAloud.stop', () => controller.stop()),
+    vscode.commands.registerCommand('mdReadAloud.openPreview', () => controller.openPreview()),
   );
 
   // Used by the integration smoke test.
-  return { isPlayerResolved: () => player.isResolved, snapshot: () => controller.snapshot() };
+  return {
+    isPlayerResolved: () => panel.isResolved,
+    isPreviewOpen: () => preview.isOpen,
+    snapshot: () => controller.snapshot(),
+  };
 }
 
 export function deactivate(): void {

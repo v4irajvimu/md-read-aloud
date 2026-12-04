@@ -16,6 +16,8 @@
   let rate = 1;
   let voiceName = '';
   let title = '';
+  /** false when another webview speaks and this one only mirrors its state. */
+  let engine = true;
   /** Bumped on every cancel so callbacks from cancelled utterances are ignored. */
   let gen = 0;
   /** Strong reference: Chromium can garbage-collect an utterance and never fire onend. */
@@ -33,6 +35,9 @@
   // ------------------------------------------------------------- UI wiring
 
   const send = (/** @type {any} */ msg) => vscode.postMessage(msg);
+  // Lets preview.js (same page) talk to the extension: acquireVsCodeApi can only be called once.
+  // @ts-ignore
+  window.__readAloud = { post: send };
   $('play').addEventListener('click', () => send({ type: 'command', command: 'playPause' }));
   $('next').addEventListener('click', () => send({ type: 'command', command: 'next' }));
   $('prev').addEventListener('click', () => send({ type: 'command', command: 'previous' }));
@@ -77,6 +82,7 @@
     for (const id of ['play', 'next', 'prev', 'stop']) {
       /** @type {HTMLButtonElement} */ ($(id)).disabled = texts.length === 0;
     }
+    window.dispatchEvent(new CustomEvent('readaloud:render', { detail: { index, state } }));
   }
 
   // ------------------------------------------------------------- voices
@@ -244,20 +250,43 @@
         }
         break;
       }
+      case 'role':
+        engine = msg.engine;
+        if (!engine) {
+          cancel(); // the other webview speaks now
+        }
+        break;
+      case 'mirror':
+        if (!engine) {
+          state = msg.state;
+          index = Math.max(0, Math.min(msg.index, Math.max(texts.length - 1, 0)));
+          render();
+        }
+        break;
       case 'play':
-        play(msg.index);
+        if (engine) {
+          play(msg.index);
+        }
         break;
       case 'pause':
-        pause();
+        if (engine) {
+          pause();
+        }
         break;
       case 'next':
-        step(1);
+        if (engine) {
+          step(1);
+        }
         break;
       case 'prev':
-        step(-1);
+        if (engine) {
+          step(-1);
+        }
         break;
       case 'stop':
-        stop();
+        if (engine) {
+          stop();
+        }
         break;
       case 'clear':
         cancel();

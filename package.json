@@ -80,6 +80,12 @@
         "icon": "$(debug-stop)"
       },
       {
+        "command": "mdReadAloud.openPreview",
+        "title": "Open Preview with Player",
+        "category": "Read Aloud",
+        "icon": "$(open-preview)"
+      },
+      {
         "command": "mdReadAloud.readFromCursor",
         "title": "Read From Cursor",
         "category": "Read Aloud",
@@ -88,6 +94,11 @@
     ],
     "menus": {
       "editor/title": [
+        {
+          "command": "mdReadAloud.openPreview",
+          "when": "mdReadAloud.activeIsMarkdown",
+          "group": "navigation@99"
+        },
         {
           "command": "mdReadAloud.playPause",
           "when": "mdReadAloud.activeIsMarkdown",
@@ -104,6 +115,10 @@
       "commandPalette": [
         {
           "command": "mdReadAloud.readFromCursor",
+          "when": "mdReadAloud.activeIsMarkdown"
+        },
+        {
+          "command": "mdReadAloud.openPreview",
           "when": "mdReadAloud.activeIsMarkdown"
         }
       ]
@@ -128,6 +143,12 @@
         "when": "mdReadAloud.activeIsMarkdown || mdReadAloud.hasDocument"
       },
       {
+        "command": "mdReadAloud.openPreview",
+        "key": "ctrl+alt+v",
+        "mac": "cmd+alt+v",
+        "when": "mdReadAloud.activeIsMarkdown"
+      },
+      {
         "command": "mdReadAloud.stop",
         "key": "ctrl+alt+.",
         "mac": "cmd+alt+.",
@@ -141,6 +162,11 @@
           "type": "boolean",
           "default": true,
           "description": "Show the Read Aloud player panel automatically when a markdown file is opened."
+        },
+        "mdReadAloud.autoOpenPreview": {
+          "type": "boolean",
+          "default": false,
+          "description": "Open a rendered preview with a floating player beside the editor when a markdown file is opened. While the preview is open it does the reading, and the sentence is highlighted in both the preview and the editor."
         },
         "mdReadAloud.rate": {
           "type": "number",
